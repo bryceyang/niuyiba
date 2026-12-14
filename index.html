@@ -30,12 +30,13 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .top small{display:block;font-size:13px;color:var(--dim)}
 .top .sp{flex:1}
 .top button{min-height:40px;padding:0 14px;font-size:14px}
-@media(max-width:420px){.top{flex-wrap:wrap}.top .sp{display:none}.top h1{font-size:32px}}
+@media(max-width:460px){.top{flex-wrap:wrap;gap:6px}.top>div:first-child{flex-basis:100%;display:flex;align-items:baseline;gap:10px}.top .sp{display:none}.top h1{font-size:30px}.top button{min-height:38px;padding:0 12px}}
 </style>
 <header class="top">
   <div><h1>牛一把</h1><small><span id="mode">南方牛牛 · 通比</span> · <span id="round">第 1 局</span></small></div>
   <span class="sp"></span>
   <button class="gold" id="netBtn" data-open="net">和朋友联机</button>
+  <button class="ghost" data-open="hist">记录</button>
   <button class="ghost" data-open="rules">规则</button>
   <button class="ghost" data-open="settings">设置</button>
 </header>
@@ -71,7 +72,12 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 <style>
 #msg{text-align:center;padding:16px 8px;font-size:17px;flex:1;display:grid;place-items:center;min-height:70px}
 #msg span{background:rgba(0,0,0,.25);padding:8px 16px;border-radius:999px}
+.clock{align-self:center;margin:10px auto 0;font-weight:700;font-variant-numeric:tabular-nums;padding:2px 16px;border-radius:999px;background:rgba(0,0,0,.3);color:var(--gold);font-size:16px}
+.clock.hot{color:#fff;background:#c41f2f;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.tg.win{background:rgba(240,196,90,.25);color:var(--gold)}
 </style>
+<div id="clock" class="clock" hidden></div>
 <p id="msg" aria-live="polite"><span>正在发牌…</span></p>
 
 <style>
@@ -133,7 +139,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #cv.pop{animation:cvpop .35s ease-out}
 </style>
 <div id="sq" class="ov" hidden role="dialog" aria-label="眯牌">
-  <div class="sqtop"><span id="sqt">眯牌</span><span><button id="sqcv" class="ghost" style="min-height:36px;font-size:13px;margin-right:6px"></button><button id="sqx" class="ghost">先放着</button></span></div>
+  <div class="sqtop"><span><span id="sqt">眯牌</span> <span id="sqclock" class="clock" style="margin:0 0 0 6px;font-size:14px" hidden></span></span><span><button id="sqcv" class="ghost" style="min-height:36px;font-size:13px;margin-right:6px"></button><button id="sqx" class="ghost">先放着</button></span></div>
   <div id="sqmine"></div>
   <div class="stage"><span id="sqmode"></span><canvas id="cv" aria-label="拖动牌角或牌边来眯牌"></canvas></div>
   <p class="sqtip">牌扣在桌上，手指挡着角上的数字。掀<b>四个角</b>是眯角，掀<b>四条边</b>是眯边，慢慢数花点；掀过一半松手就翻开。</p>
@@ -175,7 +181,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
       <li>每人发五张，全部扣着。</li>
       <li>自己选先开几张（1 到 4 张，或者一张不开全眯、一张不眯全开）。每开一张，其他人马上就能看到。</li>
       <li>剩下的扣着眯：掀牌角是眯角，看角上的点数；掀牌边是眯边，数边上的花点。</li>
-      <li>开牌通比：每两个人都比一次，谁大谁赢。</li>
+      <li>3 人以上有庄家：闲家只和庄家比。第一局随机定庄；闲家拿到牛牛（或更大的牌型）下局就上庄，几家同时拿到由最大的上庄，没人拿到庄家连庄。</li>
+      <li>只有 2 个人时不设庄，直接比。</li>
+      <li>每局 30 秒倒计时，时间到了没开的牌自动翻开结算。</li>
     </ol>
     <h3>比大小</h3>
     <p>牌型大的赢。牌型一样就比各自最大的一张：K &gt; Q &gt; J &gt; 10 … &gt; A；点数还一样比花色：黑桃 &gt; 红桃 &gt; 梅花 &gt; 方块。所以不会平局。</p>
@@ -188,7 +196,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     </ul>
     <h3>牌型倍数（<span id="schemeName">经典</span>）</h3>
     <div id="rankList" class="rank"></div>
-    <p class="dim" style="margin-top:10px">每两个人比一次，输的一方给赢的一方「赢家牌型倍数」的分。积分只用来记输赢，不涉及真钱。</p>
+    <p class="dim" style="margin-top:10px">输的一方给赢的一方「赢家牌型倍数」的分。没牛也要比：比各自最大的一张。积分只用来记输赢，不涉及真钱。</p>
     <div class="mdb"><span></span><button class="gold" data-close>知道了</button></div>
   </div>
 </div>
@@ -209,6 +217,28 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <div id="netBody"></div>
     <p id="netMsg" aria-live="polite"></p>
     <div class="mdb"><span></span><button class="ghost" data-close>关闭</button></div>
+  </div>
+</div>
+
+<style>
+.hsum{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.hsum span{background:rgba(255,255,255,.08);border-radius:999px;padding:2px 12px;font-size:14px;white-space:nowrap}
+.hsum b{margin-left:6px}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.hround{border-top:1px solid rgba(240,196,90,.22);padding:10px 0 6px}
+.hh{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--dim);margin-bottom:4px}
+.hp{display:grid;grid-template-columns:minmax(0,5.5em) auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.hp .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hp .row img{width:24px;height:34px;border-radius:3px;margin-right:-3px}
+.hp .row img.gap{margin-left:6px}
+.hp .rs{white-space:nowrap}
+.hp em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+</style>
+<div id="hist" class="md" hidden role="dialog" aria-label="牌局记录">
+  <div class="box">
+    <h2>牌局记录</h2>
+    <div id="histBody"></div>
+    <div class="mdb"><span></span><button class="gold" data-close>关闭</button></div>
   </div>
 </div>
 
@@ -235,7 +265,8 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 const DEF={players:4,scheme:'classic',special:true,hint:true,speed:.8,last:3,cover:true};
 const cfg=Object.assign({},DEF,store.get('nyb-cfg',{}));
 const NET={on:false,rules:null,pl:{},names:{},ver:{},known:[false,false,false,false,false],unsub:[]};
-const RU=()=>NET.on&&NET.rules?NET.rules:cfg;
+let OVR=null;
+const RU=()=>OVR||(NET.on&&NET.rules?NET.rules:cfg);
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 if(!MULT[cfg.scheme])cfg.scheme='classic';
 
@@ -387,7 +418,8 @@ function img(c,w){
 }
 
 /* ---------- 游戏状态 ---------- */
-let P=[];const S={round:0,phase:'idle',msg:'',anim:false};
+let P=[];const S={round:0,phase:'idle',msg:'',anim:false,mode:'all',banker:-1,rb:-1,deadline:0,hist:store.get('nyb-hist',[])};
+if(!Array.isArray(S.hist))S.hist=[];
 function initPlayers(){
   const sv=store.get('nyb-score',null),ok=sv&&sv.n==cfg.players;
   P=[{name:'我',ai:false,color:'#c8902a'}].concat(NAMES.slice(0,cfg.players-1).map((n,i)=>({name:n,ai:true,color:AV[i]})));
@@ -401,7 +433,10 @@ function deal(){
   const d=shuffle(fullDeck());
   P.forEach(p=>{p.cards=d.splice(0,5);p.known=[false,false,false,false,false];p.res=null;p.delta=null;p.rank=null});
   S.round++;S.phase='open';S.anim=true;
-  S.msg='五张都扣着，先开几张？剩下的慢慢眯';
+  S.mode=P.length>2?'banker':'all';
+  if(S.mode=='banker'&&!(S.banker>=0&&S.banker<P.length))S.banker=Math.floor(Math.random()*P.length);
+  S.rb=S.mode=='banker'?S.banker:-1;S.deadline=Date.now()+30000;
+  S.msg=S.mode=='banker'?`${S.rb==0?'你':P[S.rb].name}坐庄。五张都扣着，先开几张？`:'五张都扣着，先开几张？剩下的慢慢眯';
   render();
 }
 function openN(n){
@@ -414,27 +449,49 @@ function openN(n){
 const finish=()=>NET.on?netReveal():showdown();
 function showdown(){
   closeSq();
-  P.forEach(p=>{p.res=evalHand(p.cards);p.known=p.known.map(()=>true);p.delta=0});
-  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const w=cmpH(P[i].res,P[j].res)>0?i:j,l=w==i?j:i,a=mult(P[w].res.lv);P[w].delta+=a;P[l].delta-=a}
-  P.map((p,i)=>i).sort((a,b)=>cmpH(P[b].res,P[a].res)).forEach((i,k)=>P[i].rank=k+1);
+  P.forEach(p=>{p.known=p.known.map(()=>true);p.res=evalHand(p.cards);p.delta=0;p.rank=null;p.vs=null});
+  if(S.mode=='banker'){
+    const B=P[S.rb];let best=-1;
+    P.forEach((p,i)=>{if(i==S.rb)return;const w=cmpH(p.res,B.res)>0,m=mult((w?p:B).res.lv);p.delta=w?m:-m;B.delta-=p.delta;p.vs=w?'win':'lose';
+      if(p.res.lv>=10&&(best<0||cmpH(p.res,P[best].res)>0))best=i});
+    if(best>=0)S.banker=best;
+  }else{
+    for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const w=cmpH(P[i].res,P[j].res)>0?i:j,l=w==i?j:i,a=mult(P[w].res.lv);P[w].delta+=a;P[l].delta-=a}
+    P.map((p,i)=>i).sort((a,b)=>cmpH(P[b].res,P[a].res)).forEach((i,k)=>P[i].rank=k+1);
+  }
   P.forEach(p=>p.score+=p.delta);save();
-  const me=P[0];
-  S.msg=me.rank==1?`你最大，通吃 +${me.delta}`:me.rank==P.length?`你最小，输了 ${-me.delta}`:`你排第 ${me.rank}，${me.delta>=0?'赢了 +'+me.delta:'输了 '+(-me.delta)}`;
-  S.phase='show';render();
+  S.hist.push({round:S.round,t:Date.now(),mode:S.mode,rules:{scheme:cfg.scheme,special:cfg.special},banker:S.mode=='banker'?String(S.rb):null,
+    players:P.map((p,i)=>({id:String(i),name:p.name,cards:p.cards.map(c=>c.id),delta:p.delta,vs:p.vs,rank:p.rank}))});
+  if(S.hist.length>50)S.hist.shift();store.set('nyb-hist',S.hist);
+  S.phase='show';
+  const nb=S.mode=='banker'&&S.banker!==S.rb?P[S.banker]:null;
+  S.msg=resultMsg(P[0],S.mode,P.length,nb,nb&&S.banker==0);
+  render();
+}
+function resultMsg(me,mode,n,nb,nbMe){
+  const d=me.delta||0;let m;
+  if(mode=='banker')m=me.banker?`你坐庄，${d>=0?'赢了 +'+d:'输了 '+(-d)}`:me.vs=='win'?`你赢了庄家 +${d}`:`庄家比你大，输了 ${-d}`;
+  else m=me.rank==null?'这局结束了':me.rank==1?`你最大，通吃 +${d}`:me.rank==n?`你最小，输了 ${-d}`:`你排第 ${me.rank}，${d>=0?'赢了 +'+d:'输了 '+(-d)}`;
+  if(nb)m+=`；${nbMe?'你':nb.name}拿到${nb.res?lvName(nb.res.lv):'牛牛'}，下局${nbMe?'你':''}坐庄`;
+  return m;
 }
 
 /* ---------- 牌桌渲染 ---------- */
 function tags(p,i){
-  if(p.rank)return `<span class="tg${p.rank==1?' bk':''}">${p.rank==1?'最大':'第 '+p.rank+' 名'}</span>`;
-  if(p.status)return `<span class="tg dim">${esc(p.status)}</span>`;
-  if(p.ai&&S.phase=='open'&&!NET.on)return '<span class="tg dim">开牌中…</span>';
-  return '';
+  const t=[];
+  if(p.banker)t.push('<span class="tg bk">庄</span>');
+  if(p.vs)t.push(`<span class="tg${p.vs=='win'?' win':''}">${p.vs=='win'?'赢庄家':'输给庄家'}</span>`);
+  else if(p.rank)t.push(`<span class="tg${p.rank==1?' bk':''}">${p.rank==1?'最大':'第 '+p.rank+' 名'}</span>`);
+  else if(p.status)t.push(`<span class="tg dim">${esc(p.status)}</span>`);
+  else if(p.ai&&S.phase=='open'&&!NET.on)t.push('<span class="tg dim">开牌中…</span>');
+  if(p.nextB)t.push('<span class="tg bk">下局坐庄</span>');
+  return t.join('');
 }
-let TIE={},FLIP={r:-1};
+let FLIP={r:-1};
 function resLine(p,i,delay){
   const e=p.res;
   if(!e)return S.phase=='squeeze'&&p.ai?'<span class="dim">眯牌中…</span>':'';
-  return `<b class="res t${tier(e.lv)}" style="--d:${delay}ms">${lvName(e.lv)} ×${mult(e.lv)}</b>`+(p.rank&&TIE[e.lv]>1?`<span class="tie">大牌 ${cname(e.hi)}</span>`:'')+(p.delta!=null?`<span class="dl ${p.delta>=0?'up':'dn'}" style="--d:${delay+150}ms">${p.delta>=0?'+':''}${p.delta}</span>`:'');
+  return `<b class="res t${tier(e.lv)}" style="--d:${delay}ms">${lvName(e.lv)} ×${mult(e.lv)}</b>`+(p.tie?`<span class="tie">大牌 ${cname(e.hi)}</span>`:'')+(p.delta!=null?`<span class="dl ${p.delta>=0?'up':'dn'}" style="--d:${delay+150}ms">${p.delta>=0?'+':''}${p.delta}</span>`:'');
 }
 function seat(p,i){
   const e=p.res,show=!!e,ord=show?order(e):[0,1,2,3,4],base=NET.on?0:(i-1)*260;
@@ -442,7 +499,7 @@ function seat(p,i){
   const cs=ord.map((ci,k)=>{const v=NET.on?!!(p.cards&&p.cards[ci]):show,c=v?p.cards[ci]:null,cl=['mc'];if(S.anim)cl.push('deal');if(v&&!seen.has(c.id)){cl.push('flip');seen.add(c.id)}if(show&&e.group&&k==3)cl.push('gap');
     return `<img class="${cl.join(' ')}" style="--d:${S.anim?(k*P.length+i)*45:base+k*40}ms" src="${img(v?c:'back',30)}" alt="${v?SN[c.s]+RK[c.r]:'暗牌'}">`}).join('');
   const win=show&&p.delta>0;
-  return `<div class="seat${p.rank==1?' bk':''}${win?' win':''}"><div class="sh"><span class="av" style="background:${p.color}">${esc(p.name[0]||'?')}</span><b>${esc(p.name)}</b><span class="sc">${p.score}</span></div><div class="tgs">${tags(p,i)}</div><div class="row">${cs}</div><div class="rl">${resLine(p,i,base+300)}</div></div>`;
+  return `<div class="seat${p.rank==1||p.banker?' bk':''}${win?' win':''}"><div class="sh"><span class="av" style="background:${p.color}">${esc(p.name[0]||'?')}</span><b>${esc(p.name)}</b><span class="sc">${p.score}</span></div><div class="tgs">${tags(p,i)}</div><div class="row">${cs}</div><div class="rl">${resLine(p,i,base+300)}</div></div>`;
 }
 function groupText(cs,e){
   if(e.lv==14)return '5 张都小于 5，总共不超过 10';
@@ -472,7 +529,7 @@ function hintHTML(compact){
 function acts(){
   switch(S.phase){
     case'nwait':return netCanDeal()?'<button class="gold big" data-a="deal">发牌</button>':'';
-    case'nrev':return netCanSkip()?'<button class="ghost" data-a="skip">不等了，直接开</button>':'';
+    case'nrev':return '';
     case'nload':case'nerr':return '';
     case'open':return[1,2,3,4].map(v=>`<button class="${v==cfg.last?'gold':'ghost'}" data-a="open" data-v="${v}">开 ${v} 张</button>`).join('')+'<button class="ghost" data-a="open" data-v="0">一张不开，全眯</button><button class="ghost" data-a="open" data-v="5">一张不眯，全开</button>';
     case'squeeze':return P[0].known.every(Boolean)?`<button class="gold big" data-a="show">${NET.on?'亮牌':'开牌比大小'}</button>`:'<button class="gold" data-a="sq">眯牌</button><button class="ghost" data-a="all">全部翻开</button>';
@@ -484,13 +541,17 @@ function render(){
   if(NET.on)netSync();
   const me=P[0];
   if(FLIP.r!==S.round)FLIP={r:S.round};
-  TIE={};P.forEach(p=>{if(p.res&&p.rank)TIE[p.res.lv]=(TIE[p.res.lv]||0)+1});
+  if(!NET.on)P.forEach((p,i)=>{p.banker=S.mode=='banker'&&i==S.rb;p.nextB=S.phase=='show'&&S.mode=='banker'&&S.banker!==S.rb&&i==S.banker});
+  P.forEach(p=>p.tie=false);
+  if(S.phase=='show'){const B=P.find(p=>p.banker&&p.res);
+    if(B)P.forEach(p=>{if(p!==B&&p.res&&p.res.lv==B.res.lv){p.tie=true;B.tie=true}});
+    else{const c={};P.forEach(p=>{if(p.res)c[p.res.lv]=(c[p.res.lv]||0)+1});P.forEach(p=>{if(p.res&&c[p.res.lv]>1)p.tie=true})}}
   $('#round').textContent=`第 ${Math.max(1,S.round)} 局`;
-  $('#mode').innerHTML=NET.on?`房间<span class="chipcode">${esc(NET.code)}</span>`:'南方牛牛 · 通比';
+  $('#mode').innerHTML=NET.on?`房间<span class="chipcode">${esc(NET.code)}</span>`:(S.mode=='banker'?'南方牛牛 · 有庄':'南方牛牛 · 通比');
   $('#netBtn').textContent=NET.on?'房间':'和朋友联机';
   $('#opps').innerHTML=P.slice(1).map((p,i)=>seat(p,i+1)).join('');
   $('#msg').innerHTML=`<span>${esc(S.msg)}</span>`;
-  $('#me').className=me.rank==1?'bk':'';
+  $('#me').className=me.rank==1||me.banker?'bk':'';
   $('#mehead').innerHTML=`<span class="av" style="background:${me.color}">我</span><b>我</b><span class="tgs" style="margin:0">${tags(me,0)}</span>${me.res?`<span class="rl" style="margin:0">${resLine(me,0,(P.length-1)*260+300)}</span>`:''}<span class="sc">${me.score}</span>`;
   const allK=me.known.length&&me.known.every(Boolean),e=allK&&(cfg.hint||S.phase=='show')?evalHand(me.cards):null,ord=e?order(e):[0,1,2,3,4];
   $('#mycards').innerHTML=me.cards.length?ord.map((ci,k)=>{const c=me.cards[ci],kn=me.known[ci],can=!kn&&(S.phase=='squeeze'||S.phase=='open');
@@ -629,11 +690,11 @@ $('#setList').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const[k,,opts]=SET[+b.parentNode.dataset.a],v=opts[+b.dataset.j][0],old=cfg[k];
   cfg[k]=v;store.set('nyb-cfg',cfg);renderSet();
-  if(k=='players'&&v!==old&&!NET.on){initPlayers();deal()}else render();
+  if(k=='players'&&v!==old&&!NET.on){S.banker=-1;S.hist=[];store.set('nyb-hist',[]);initPlayers();deal()}else render();
 };
-$('#reset').onclick=()=>{if(NET.on)return;P.forEach(p=>p.score=0);S.round=0;save();deal();$('#settings').hidden=true};
+$('#reset').onclick=()=>{if(NET.on)return;P.forEach(p=>p.score=0);S.round=0;S.banker=-1;S.hist=[];store.set('nyb-hist',[]);save();deal();$('#settings').hidden=true};
 document.addEventListener('click',e=>{
-  const o=e.target.closest('[data-open]');if(o){renderSet();if(o.dataset.open=='net')netPanel();$('#'+o.dataset.open).hidden=false;return}
+  const o=e.target.closest('[data-open]');if(o){renderSet();if(o.dataset.open=='net')netPanel();if(o.dataset.open=='hist')openHist();$('#'+o.dataset.open).hidden=false;return}
   if(e.target.closest('[data-close]')||e.target.classList.contains('md'))document.querySelectorAll('.md').forEach(m=>m.hidden=true);
 });
 addEventListener('keydown',e=>{if(e.key=='Escape'){const open=[...document.querySelectorAll('.md')].some(m=>!m.hidden);if(open)document.querySelectorAll('.md').forEach(m=>m.hidden=true);else if(!$('#sq').hidden){closeSq();render()}}});
@@ -648,6 +709,43 @@ $('#mycards').onclick=e=>{
   if(S.phase=='open'){if(NET.on)NET.chose=true;else{S.phase='squeeze';S.msg='点扣着的牌眯：掀角是眯角，掀边是眯边'}render()}
   if(S.phase=='squeeze')openSq(i);
 };
+
+/* ---------- 牌局记录 ---------- */
+async function openHist(){
+  const b=$('#histBody');b.innerHTML='<p class="dim">正在加载…</p>';
+  let you='0',list=S.hist;
+  if(NET.on){try{const r=await fetch(`/api/history?code=${NET.code}&token=${TOKEN}`),j=await r.json();you=j.you;list=Array.isArray(j.history)?j.history:[]}catch(e){b.innerHTML='<p>记录加载失败，稍后再试</p>';return}}
+  if(!list.length){b.innerHTML='<p class="dim">这个房间还没有打完的牌局。</p>';return}
+  const tot={};
+  list.forEach(h=>(h.players||[]).forEach(p=>{const k=String(p.id);tot[k]=tot[k]||{name:p.name,s:0};tot[k].s+=num(p.delta);tot[k].name=p.name}));
+  const nm=(id,n)=>String(id)==String(you)?'我':String(n||'玩家');
+  let html=`<p class="dim" style="margin-top:0">共 ${list.length} 局，合计：</p><div class="hsum">${Object.entries(tot).sort((a,b)=>b[1].s-a[1].s).map(([id,t])=>`<span>${esc(nm(id,t.name))}<b class="${t.s>=0?'up':'dn'}">${t.s>=0?'+':''}${t.s}</b></span>`).join('')}</div>`;
+  for(const h of list.slice().reverse()){
+    const ru=h.rules||{};OVR={scheme:MULT[ru.scheme]?ru.scheme:'classic',special:ru.special!==false};
+    const ps=(h.players||[]).filter(p=>validIds(p.cards)).slice().sort((a,b)=>(String(b.id)==String(h.banker))-(String(a.id)==String(h.banker)));
+    const tm=new Date(num(h.t)),hm=`${String(tm.getHours()).padStart(2,'0')}:${String(tm.getMinutes()).padStart(2,'0')}`;
+    html+=`<div class="hround"><div class="hh"><span>第 ${num(h.round)} 局 · ${h.mode=='banker'?'庄家模式':'直接比'}</span><span>${hm}</span></div>`;
+    for(const p of ps){
+      const cs=p.cards.map(idCard),e=evalHand(cs),ord=order(e),isB=h.mode=='banker'&&String(p.id)==String(h.banker),d=num(p.delta);
+      const tag=isB?'<span class="tg bk">庄</span>':p.vs?`<span class="tg${p.vs=='win'?' win':''}">${p.vs=='win'?'赢':'输'}</span>`:p.rank?`<span class="tg">第${num(p.rank)}</span>`:'';
+      html+=`<div class="hp"><span class="nm">${esc(nm(p.id,p.name))}</span><span class="row">${ord.map((ci,k)=>`<img class="${e.group&&k==3?'gap':''}" src="${img(cs[ci],30)}" alt="${SN[cs[ci].s]+RK[cs[ci].r]}">`).join('')}</span><span class="rs">${tag} ${lvName(e.lv)} ×${mult(e.lv)}</span><em class="${d>=0?'up':'dn'}">${d>=0?'+':''}${d}</em></div>`;
+    }
+    html+='</div>';
+  }
+  OVR=null;b.innerHTML=html;
+}
+/* ---------- 倒计时 ---------- */
+function deadlineAt(){
+  if(NET.on){const st=NET.st;return st&&st.phase=='play'&&st.deadline?st.deadline-(NET.off||0):0}
+  return S.phase=='open'||S.phase=='squeeze'?S.deadline:0;
+}
+setInterval(()=>{
+  const d=deadlineAt(),c=$('#clock'),sc=$('#sqclock');
+  if(!d){c.hidden=true;sc.hidden=true;return}
+  const left=Math.max(0,Math.ceil((d-Date.now())/1000));
+  for(const el of[c,sc]){el.hidden=false;el.textContent=`倒计时 ${left} 秒`;el.classList.toggle('hot',left<=5)}
+  if(!NET.on&&left<=0&&(S.phase=='open'||S.phase=='squeeze'))showdown();
+},250);
 
 initPlayers();renderSet();deal();
 /* ---------- 联机（自己的服务器） ---------- */
@@ -716,6 +814,9 @@ function netState(){
     else if(me&&Array.isArray(me.shown))me.shown.forEach((v,i)=>{if(v===true&&i<5)NET.known[i]=true});
     if(NET.known.some(Boolean))NET.chose=true;
   }else if(!NET.hand&&validIds(st.hand))NET.hand=st.hand.map(idCard);
+  const meNow=(st.players||[]).find(p=>p.id==st.you);
+  if(meNow&&meNow.revealed&&NET.hand)NET.known.fill(true);
+  if(st.phase=='show')closeSq();
   render();
   if(!$('#net').hidden)netPanel();
 }
@@ -752,9 +853,12 @@ function netSync(){
     const full=p.cards&&p.cards.length==5&&p.cards.every(Boolean);
     p.res=full&&(!mine||show&&q.revealed)?evalHand(p.cards):null;
     const nOpen=!mine&&p.cards?p.cards.filter(Boolean).length:0;
-    p.delta=show&&q.seated&&q.revealed?num(q.delta):null;
+    p.delta=show&&q.seated?num(q.delta):null;
     p.rank=show&&q.rank||null;
-    p.status=mine&&q.seated?'':!q.seated?(st.round?'下局再上':'等开局'):q.skipped?'没亮牌，不算':q.revealed?'':nOpen?`已开 ${nOpen} 张，眯牌中…`:'眯牌中…';
+    p.vs=show&&(q.vs=='win'||q.vs=='lose')?q.vs:null;
+    p.banker=st.mode=='banker'&&st.phase!='wait'&&q.id==st.banker;
+    p.nextB=show&&st.mode=='banker'&&st.nextBanker&&st.nextBanker!=st.banker&&q.id==st.nextBanker;
+    p.status=mine&&q.seated?'':!q.seated?(st.round?'下局再上':'等开局'):q.revealed?(show?'':'已亮牌'):nOpen?`已开 ${nOpen} 张，眯牌中…`:'眯牌中…';
     if(!mine&&!q.online&&!show)p.status=(p.status?p.status+' · ':'')+'离线';
     return p;
   });
@@ -764,11 +868,12 @@ function netSync(){
     S.phase='nwait';
     S.msg=st.phase=='wait'?`房间号 ${st.code}：把邀请链接发给朋友，人齐了点「发牌」（在线 ${on} 人）`:show?`这局结束了，点「发牌」开下一局（在线 ${on} 人）`:'这一局已经开始了，你下一局再上';
   }else if(show){
-    S.phase='show';const d=P[0].delta,rk=P[0].rank;
-    S.msg=rk==null?'这局你没亮牌，不算':rk==1?`你最大，通吃 +${d}`:rk==rv?`你最小，输了 ${-d}`:`你排第 ${rk}，${d>=0?'赢了 +'+d:'输了 '+(-d)}`;
+    S.phase='show';
+    const nb=P.find(p=>p.nextB);
+    S.msg=resultMsg(P[0],st.mode,rv,nb,nb&&nb.id==st.you);
   }else if(me.revealed){S.phase='nrev';S.msg=`等其他人亮牌（${rv}/${seated.length}）`}
   else if(!NET.hand){S.phase='nload';S.msg='正在拿牌…'}
-  else if(!NET.chose&&!NET.known.some(Boolean)){S.phase='open';S.msg='五张都扣着，先开几张？剩下的慢慢眯'}
+  else if(!NET.chose&&!NET.known.some(Boolean)){S.phase='open';const bk=P.find(p=>p.banker);S.msg=(bk?`${bk.id==st.you?'你':bk.name}坐庄。`:'')+'五张都扣着，先开几张？剩下的慢慢眯'}
   else{S.phase='squeeze';S.msg=NET.known.every(Boolean)?'牌都看完了，点「亮牌」':'点扣着的牌眯：掀角是眯角，掀边是眯边'}
 }
 setInterval(()=>{if(NET.on&&(S.phase=='nrev'||S.phase=='nwait'||S.phase=='show'))render()},5000);

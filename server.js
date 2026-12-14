@@ -8,7 +8,7 @@ const crypto = require('crypto');
 
 const PORT = Number(process.env.PORT) || 3000;
 const INDEX = fs.readFileSync([path.join(__dirname, 'index.html'), path.join(__dirname, 'public', 'index.html')].find(f => fs.existsSync(f)));
-const MAX_ROOMS = 2000, MAX_SEATS = 10, SKIP_AFTER = 40000, STUCK_AFTER = 120000, ROOM_TTL = 6 * 3600e3;
+const MAX_ROOMS = 2000, MAX_SEATS = 10, TURN_MS = 30000, STUCK_AFTER = 45000, ROOM_TTL = 6 * 3600e3, MAX_HIST = 200;
 
 /* ---------- 牌型规则（和页面里的一致） ---------- */
 const MULT = { classic: [1,1,1,1,1,1,1,2,3,4,5,5,6,8,10], double: [1,1,2,3,4,5,6,7,8,9,10,11,12,13,15] };
@@ -50,14 +50,15 @@ const cleanName = n => (String(n || '').replace(/[\u0000-\u001f\u007f<>]/g, '').
 function view(r, p) {
   const show = r.phase === 'show';
   return {
-    code: r.code, round: r.round, phase: r.phase, rules: r.rules, you: p.id, dealtAt: r.dealtAt, now: Date.now(),
+    code: r.code, round: r.round, phase: r.phase, rules: r.rules, you: p.id, dealtAt: r.dealtAt, deadline: r.dealtAt + TURN_MS, now: Date.now(),
+    mode: r.mode, banker: r.roundBanker, nextBanker: r.banker,
     hand: r.phase !== 'wait' && p.seated ? p.hand : null,
-    players: [...r.players.values()].filter(q => q.in).map(q => ({
+    players: [...r.players.values()].filter(q => q.in || (r.phase !== 'wait' && q.seated)).map(q => ({
       id: q.id, name: q.name, score: q.score, online: q.conns.size > 0, seated: q.seated,
       revealed: q.revealed, skipped: q.skipped,
       shown: q.seated ? q.shown : null,
       cards: q.seated && q.hand ? (q.revealed ? q.hand : q.hand.map((c, i) => q.shown[i] ? c : null)) : null,
-      delta: show && q.seated ? q.delta : null, rank: show && q.seated ? q.rank : null,
+      delta: show && q.seated ? q.delta : null, rank: show && q.seated ? q.rank : null, vs: show && q.seated ? q.vs : null,
     })),
   };
 }
@@ -69,56 +70,73 @@ function broadcast(r) {
     for (const res of p.conns) res.write(msg);
   }
 }
+// 结算：3 人以上庄家模式（闲家只和庄家比），2 人直接比；闲家拿到牛牛以上下局上庄
 function checkDone(r) {
   if (r.phase !== 'play') return;
   const seated = [...r.players.values()].filter(p => p.seated);
-  if (!seated.every(p => p.revealed || p.skipped)) return;
-  const ok = seated.filter(p => p.revealed);
-  const res = new Map(ok.map(p => [p, evalHand(p.hand, r.rules.special)]));
-  ok.forEach(p => p.delta = 0);
-  seated.filter(p => p.skipped).forEach(p => p.delta = 0);
-  for (let i = 0; i < ok.length; i++) for (let j = i + 1; j < ok.length; j++) {
-    const a = ok[i], b = ok[j], w = cmpH(res.get(a), res.get(b)) > 0 ? a : b, l = w === a ? b : a;
-    const m = MULT[r.rules.scheme][res.get(w).lv];
-    w.delta += m; l.delta -= m;
+  if (!seated.every(p => p.revealed)) return;
+  clearTimeout(r.timer);
+  const res = new Map(seated.map(p => [p, evalHand(p.hand, r.rules.special)]));
+  seated.forEach(p => { p.delta = 0; p.rank = null; p.vs = null; });
+  const B = r.mode === 'banker' ? r.players.get(r.roundBanker) : null;
+  if (B && B.seated) {
+    let best = null;
+    for (const p of seated) {
+      if (p === B) continue;
+      const win = cmpH(res.get(p), res.get(B)) > 0, m = MULT[r.rules.scheme][res.get(win ? p : B).lv];
+      p.delta = win ? m : -m; B.delta -= p.delta; p.vs = win ? 'win' : 'lose';
+      if (res.get(p).lv >= 10 && (!best || cmpH(res.get(p), res.get(best)) > 0)) best = p;
+    }
+    if (best) r.banker = best.id;
+  } else {
+    for (let i = 0; i < seated.length; i++) for (let j = i + 1; j < seated.length; j++) {
+      const a = seated[i], b = seated[j], w = cmpH(res.get(a), res.get(b)) > 0 ? a : b, l = w === a ? b : a;
+      const m = MULT[r.rules.scheme][res.get(w).lv];
+      w.delta += m; l.delta -= m;
+    }
+    seated.slice().sort((a, b) => cmpH(res.get(b), res.get(a))).forEach((p, k) => p.rank = k + 1);
   }
-  ok.slice().sort((a, b) => cmpH(res.get(b), res.get(a))).forEach((p, k) => p.rank = k + 1);
-  ok.forEach(p => p.score += p.delta);
+  seated.forEach(p => p.score += p.delta);
+  r.history.push({ round: r.round, t: Date.now(), mode: r.mode, rules: r.rules, banker: r.mode === 'banker' ? r.roundBanker : null,
+    players: seated.map(p => ({ id: p.id, name: p.name, cards: p.hand, delta: p.delta, vs: p.vs, rank: p.rank })) });
+  if (r.history.length > MAX_HIST) r.history.shift();
   r.phase = 'show';
+}
+function autoOpen(r, round) {
+  if (r.phase !== 'play' || r.round !== round) return;
+  for (const q of r.players.values()) if (q.seated && !q.revealed) { q.shown = [true, true, true, true, true]; q.revealed = true; }
+  checkDone(r); broadcast(r);
 }
 
 const actions = {
   deal(r, p, body) {
     if (r.phase === 'play' && Date.now() - r.dealtAt < STUCK_AFTER) throw '这一局还没结束';
+    clearTimeout(r.timer);
     const seats = [...r.players.values()].filter(q => q.in && q.conns.size > 0).slice(0, MAX_SEATS);
     if (seats.length < 2) throw '至少要两个人在线才能开局';
     const ru = body.rules || {};
     r.rules = { scheme: MULT[ru.scheme] ? ru.scheme : 'classic', special: ru.special !== false };
     const deck = shuffled();
-    for (const q of r.players.values()) Object.assign(q, { seated: false, hand: null, shown: [false, false, false, false, false], revealed: false, skipped: false, delta: null, rank: null });
+    for (const q of r.players.values()) Object.assign(q, { seated: false, hand: null, shown: [false, false, false, false, false], revealed: false, skipped: false, delta: null, rank: null, vs: null });
     for (const q of seats) Object.assign(q, { seated: true, hand: deck.splice(0, 5) });
+    r.mode = seats.length > 2 ? 'banker' : 'all';
+    if (r.mode === 'banker' && !seats.some(q => q.id === r.banker)) r.banker = seats[crypto.randomInt(seats.length)].id;
+    r.roundBanker = r.mode === 'banker' ? r.banker : null;
     r.round++; r.phase = 'play'; r.dealtAt = Date.now();
+    clearTimeout(r.timer); const rd = r.round;
+    r.timer = setTimeout(() => autoOpen(r, rd), TURN_MS + 500);
   },
   // 每开一张就告诉服务器，其他人马上能看到；五张都开了就算亮牌
   open(r, p, body) {
-    if (r.phase !== 'play' || !p.seated || p.skipped) throw '现在不能开牌';
+    if (r.phase !== 'play' || !p.seated) throw '现在不能开牌';
     for (const i of Array.isArray(body.idx) ? body.idx : []) if (Number.isInteger(i) && i >= 0 && i < 5) p.shown[i] = true;
     if (p.shown.every(Boolean)) { p.revealed = true; checkDone(r); }
   },
   reveal(r, p) {
-    if (r.phase !== 'play' || !p.seated || p.skipped) throw '现在不能亮牌';
+    if (r.phase !== 'play' || !p.seated) throw '现在不能亮牌';
     p.shown = [true, true, true, true, true]; p.revealed = true; checkDone(r);
   },
-  skip(r) {
-    if (r.phase !== 'play') return;
-    if (Date.now() - r.dealtAt < SKIP_AFTER) throw '再等一会儿';
-    for (const q of r.players.values()) if (q.seated && !q.revealed) q.skipped = true;
-    checkDone(r);
-  },
-  leave(r, p) {
-    p.in = false;
-    if (r.phase === 'play' && p.seated && !p.revealed) { p.skipped = true; checkDone(r); }
-  },
+  leave(r, p) { p.in = false; },
 };
 
 function joinRoom(r, token, name) {
@@ -167,6 +185,12 @@ const server = http.createServer(async (req, res) => {
       req.on('close', () => { clearInterval(ping); p.conns.delete(res); broadcast(r); });
       return;
     }
+    if (req.method === 'GET' && url.pathname === '/api/history') {
+      const r = rooms.get(url.searchParams.get('code') || ''), t = url.searchParams.get('token');
+      const p = r && okToken(t) && r.players.get(pid(t));
+      if (!p) return send(res, 404, { error: '没有这个房间' });
+      return send(res, 200, { you: p.id, history: r.history });
+    }
     if (req.method === 'POST' && url.pathname.startsWith('/api/')) {
       const body = await readBody(req);
       if (!okToken(body.token)) return send(res, 400, { error: '身份信息不对，刷新一下页面' });
@@ -174,7 +198,7 @@ const server = http.createServer(async (req, res) => {
       if (what === 'create') {
         if (rooms.size >= MAX_ROOMS) return send(res, 503, { error: '服务器房间满了，稍后再试' });
         let code; do code = String(crypto.randomInt(1000, 10000)); while (rooms.has(code));
-        const r = { code, round: 0, phase: 'wait', rules: { scheme: 'classic', special: true }, dealtAt: 0, players: new Map(), touched: Date.now() };
+        const r = { code, round: 0, phase: 'wait', rules: { scheme: 'classic', special: true }, dealtAt: 0, players: new Map(), touched: Date.now(), mode: 'all', banker: null, roundBanker: null, history: [], timer: null };
         rooms.set(code, r);
         joinRoom(r, body.token, body.name);
         return send(res, 200, { code });
