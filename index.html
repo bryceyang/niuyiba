@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>牛一把</title>
+<style>
+:root{color-scheme:dark;--gold:#f0c45a;--cream:#fbeedd;--dim:rgba(251,238,221,.66);--up:#ffd76a;--dn:#a9c2d6;--panel:rgba(20,2,5,.32)}
+*{box-sizing:border-box;min-width:0}
+html,body{min-height:100%}
+body{margin:0;background:#4a0a12 radial-gradient(130% 90% at 50% 38%,#a02436 0%,#6d121e 46%,#2e050a 100%) fixed;color:var(--cream);font:16px/1.5 "PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.gold{background:linear-gradient(#ffe28f,#dca232);color:#4a0d12;font-weight:700;border-radius:999px;min-height:44px;padding:0 18px;box-shadow:0 3px 0 #94630f,0 8px 16px rgba(0,0,0,.35)}
+.gold:active{transform:translateY(2px);box-shadow:0 1px 0 #94630f}
+.ghost{background:rgba(255,255,255,.07);border:1px solid rgba(251,238,221,.32);border-radius:999px;min-height:44px;padding:0 16px}
+.big{font-size:18px;padding:0 30px;min-height:50px}
+.dim{color:var(--dim)}
+.cn{font-weight:700;white-space:nowrap}.cn.r{color:#ff8f8f}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<style>
+.app{max-width:620px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.top{display:flex;align-items:center;gap:10px;padding:2px 0 10px}
+.top h1{margin:0;font:400 38px/1.05 "ZCOOL KuaiLe","Noto Sans SC",sans-serif;color:var(--gold);text-shadow:0 3px 0 #5a0b12}
+.top small{display:block;font-size:13px;color:var(--dim)}
+.top .sp{flex:1}
+.top button{min-height:40px;padding:0 14px;font-size:14px}
+@media(max-width:420px){.top{flex-wrap:wrap}.top .sp{display:none}.top h1{font-size:32px}}
+</style>
+<header class="top">
+  <div><h1>牛一把</h1><small><span id="mode">南方牛牛 · 通比</span> · <span id="round">第 1 局</span></small></div>
+  <span class="sp"></span>
+  <button class="gold" id="netBtn" data-open="net">和朋友联机</button>
+  <button class="ghost" data-open="rules">规则</button>
+  <button class="ghost" data-open="settings">设置</button>
+</header>
+
+<style>
+#opps{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px}
+.seat{background:var(--panel);border:1px solid rgba(240,196,90,.14);border-radius:14px;padding:8px 10px;transition:border-color .3s}
+.seat.bk{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+.seat.win{background:rgba(240,196,90,.14)}
+.sh{display:flex;align-items:center;gap:7px;font-size:14px}
+.av{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;font-size:14px;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+.sh b{white-space:nowrap}
+.sc{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--gold);font-weight:700}
+.tgs{display:flex;flex-wrap:wrap;gap:4px;min-height:22px;margin:5px 0}
+.tg{font-size:13px;line-height:20px;padding:0 7px;border-radius:6px;background:rgba(255,255,255,.1)}
+.tg.bk{background:var(--gold);color:#4a0d12;font-weight:700}
+.row{display:flex;align-items:center}
+.mc{width:30px;height:42px;border-radius:4px;margin-right:-4px;box-shadow:0 2px 4px rgba(0,0,0,.4)}
+.mc.gap{margin-left:9px}
+.rl{display:flex;align-items:baseline;gap:8px;min-height:24px;margin-top:4px;font-size:14px}
+.res{font-weight:700}.res.t0{color:var(--dim)}.res.t2{color:var(--gold)}.res.t3{color:#4a0d12;background:var(--gold);padding:0 6px;border-radius:5px}
+.dl{margin-left:auto;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}.dl.up{color:var(--up)}.dl.dn{color:var(--dn)}
+@keyframes deal{from{opacity:0;transform:translateY(-60px) rotate(-12deg) scale(.6)}}
+@keyframes flip{from{transform:rotateY(90deg)}}
+@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.8)}}
+.deal{animation:deal .38s cubic-bezier(.2,.8,.3,1) both;animation-delay:var(--d)}
+.flip{animation:flip .32s ease-out both;animation-delay:var(--d)}
+.dl,.res{animation:pop .4s both;animation-delay:var(--d)}
+</style>
+<section id="opps" aria-label="其他玩家"></section>
+
+<style>
+#msg{text-align:center;padding:16px 8px;font-size:17px;flex:1;display:grid;place-items:center;min-height:70px}
+#msg span{background:rgba(0,0,0,.25);padding:8px 16px;border-radius:999px}
+</style>
+<p id="msg" aria-live="polite"><span>正在发牌…</span></p>
+
+<style>
+#me{background:var(--panel);border:1px solid rgba(240,196,90,.22);border-radius:18px;padding:12px}
+#me.bk{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+#mehead .av{width:34px;height:34px}
+#mycards{display:flex;justify-content:center;gap:5px;margin:12px 0 10px}
+.myc{position:relative;width:min(15.5vw,88px);flex:none;padding:0;border-radius:7px;transition:transform .2s}
+.myc img{display:block;width:100%;aspect-ratio:5/7;border-radius:7px;box-shadow:0 4px 10px rgba(0,0,0,.45)}
+.myc.gap{margin-left:10px}
+.myc .tag{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);font-size:13px;font-weight:700;padding:0 9px;border-radius:999px;background:#2a050a;border:1px solid var(--gold);color:var(--gold);white-space:nowrap}
+.myc.can{animation:glow 1.5s ease-in-out infinite}
+.myc.can:hover{transform:translateY(-4px)}
+@keyframes glow{50%{box-shadow:0 0 0 3px var(--gold),0 0 22px rgba(240,196,90,.8)}}
+#acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px 0 2px}
+</style>
+<section id="me" aria-label="我的牌">
+  <div id="mehead" class="sh"></div>
+  <div id="mycards"></div>
+  <div id="hint"></div>
+  <div id="acts"></div>
+</section>
+</div>
+
+<style>
+.hint{background:rgba(0,0,0,.26);border-radius:12px;padding:10px 12px;font-size:14px}
+.hrow{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:6px}
+.hrow b{font-size:15px}
+.bars{display:grid;gap:5px}
+.bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.2em;align-items:center;gap:8px}
+.bar i{height:9px;border-radius:9px;background:linear-gradient(90deg,var(--gold) var(--w),rgba(255,255,255,.12) 0)}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;color:var(--gold)}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:4px;margin-top:8px}
+.chip{display:flex;gap:5px;align-items:baseline;justify-content:center;border-radius:7px;padding:3px 4px;font-size:13px;background:rgba(255,255,255,.07);white-space:nowrap}
+.chip b{font-size:14px}
+.chip.l0{color:var(--dim)}.chip.l2{box-shadow:0 0 0 1px var(--gold) inset;color:var(--gold)}.chip.l3{background:var(--gold);color:#4a0d12}.chip.no{opacity:.3}
+.done{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.done .bigr{font:400 30px/1 "ZCOOL KuaiLe","Noto Sans SC",sans-serif;color:var(--gold)}
+.done .x{font-weight:700;font-size:18px}
+</style>
+
+<style>
+.ov{position:fixed;inset:0;z-index:20;background:#1c0307 radial-gradient(90% 60% at 50% 40%,#4a0a14,#1c0307);overflow:auto;display:flex;flex-direction:column;align-items:center;padding:max(10px,env(safe-area-inset-top)) 12px max(14px,env(safe-area-inset-bottom))}
+.sqtop{width:100%;max-width:560px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+#sqt{font-size:18px;font-weight:700}
+#sqmine{display:flex;gap:6px;margin:8px 0 2px}
+#sqmine img{width:30px;height:42px;border-radius:4px;opacity:.85}
+#sqmine img.cur{outline:2px solid var(--gold);outline-offset:2px;opacity:1}
+.stage{position:relative}
+#cv{display:block;touch-action:none;cursor:grab}
+#cv:active{cursor:grabbing}
+#sqmode{position:absolute;top:2px;left:50%;transform:translate(-50%,-6px);opacity:0;transition:.15s;background:var(--gold);color:#4a0d12;font-weight:700;padding:2px 14px;border-radius:999px;font-size:15px;pointer-events:none;white-space:nowrap}
+#sqmode.on{opacity:1;transform:translate(-50%,0)}
+.sqtip{margin:0 0 8px;max-width:440px;text-align:center;font-size:14px;color:var(--dim)}
+.sqtip b{color:var(--cream)}
+#sqhint{width:100%;max-width:440px}
+.sqb{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+@keyframes cvpop{40%{transform:scale(1.05)}}
+#cv.pop{animation:cvpop .35s ease-out}
+</style>
+<div id="sq" class="ov" hidden role="dialog" aria-label="眯牌">
+  <div class="sqtop"><span id="sqt">眯牌</span><button id="sqx" class="ghost">先放着</button></div>
+  <div id="sqmine"></div>
+  <div class="stage"><span id="sqmode"></span><canvas id="cv" aria-label="拖动牌角或牌边来眯牌"></canvas></div>
+  <p class="sqtip">牌扣在桌上。掀<b>四个角</b>是眯角，先看角上的点数；掀<b>四条边</b>是眯边，数边上的花点。掀过一半松手就翻开。</p>
+  <div id="sqhint"></div>
+  <div class="sqb">
+    <button id="sqflip" class="ghost">直接翻开</button>
+    <button id="sqnext" class="gold" hidden>眯下一张</button>
+    <button id="sqshow" class="gold big" hidden>开牌比大小</button>
+  </div>
+</div>
+
+<style>
+.md{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px}
+.box{width:100%;max-width:520px;max-height:86vh;overflow:auto;background:#2b070c;border:1px solid rgba(240,196,90,.4);border-radius:18px;padding:18px 18px 14px}
+.box h2{margin:0 0 10px;font:400 28px/1.1 "ZCOOL KuaiLe","Noto Sans SC",sans-serif;color:var(--gold)}
+.box h3{margin:16px 0 6px;font-size:16px;color:var(--gold)}
+.box p,.box li{font-size:15px;margin:4px 0}
+.box ul,.box ol{padding-left:1.3em;margin:4px 0}
+.rank{display:grid;gap:4px;margin-top:6px}
+.rank div{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:14px}
+.rank i{height:10px;border-radius:9px;background:var(--gold);width:var(--w)}
+.rank em{font-style:normal;text-align:right;font-weight:700;color:var(--gold)}
+.set{display:grid;gap:12px}
+.set label{display:block;font-size:14px;color:var(--dim);margin-bottom:4px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:40px;min-width:46px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.08);border:1px solid rgba(251,238,221,.2)}
+.seg button[aria-pressed=true]{background:var(--gold);color:#4a0d12;font-weight:700;border-color:var(--gold)}
+.mdb{display:flex;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap}
+</style>
+<div id="rules" class="md" hidden role="dialog" aria-label="规则">
+  <div class="box">
+    <h2>牛牛规则</h2>
+    <p>A 算 1，2 到 10 按点数算，J、Q、K 都算 10。每人 5 张牌。</p>
+    <h3>怎么算牛</h3>
+    <p>从 5 张里挑 3 张，加起来是 10 的倍数（10、20、30）就叫<b>有牛</b>；剩下 2 张相加取个位数，就是牛几。个位是 0 就是<b>牛牛</b>。怎么挑都凑不出来就是<b>没牛</b>。</p>
+    <p class="dim">例：7、3、K 凑 20，剩 5 和 4 加起来 9 → 牛九。</p>
+    <h3>一局的流程</h3>
+    <ol>
+      <li>每人发五张，全部扣着。</li>
+      <li>自己选先开几张（1 到 4 张，或者一张不开全眯）。</li>
+      <li>剩下的扣着眯：掀牌角是眯角，看角上的点数；掀牌边是眯边，数边上的花点。</li>
+      <li>开牌通比：每两个人都比一次，谁大谁赢。</li>
+    </ol>
+    <h3>比大小</h3>
+    <p>牌型大的赢。牌型一样就比各自最大的一张：K &gt; Q &gt; J &gt; 10 … &gt; A；点数还一样比花色：黑桃 &gt; 红桃 &gt; 梅花 &gt; 方块。所以不会平局。</p>
+    <h3>特殊牌型（可在设置里关闭）</h3>
+    <ul>
+      <li><b>五小牛</b>：5 张都小于 5，加起来不超过 10。</li>
+      <li><b>炸弹</b>：有 4 张点数相同。</li>
+      <li><b>五花牛</b>：5 张都是 J、Q、K。</li>
+      <li><b>四花牛</b>：4 张 J、Q、K 加一张 10。</li>
+    </ul>
+    <h3>牌型倍数（<span id="schemeName">经典</span>）</h3>
+    <div id="rankList" class="rank"></div>
+    <p class="dim" style="margin-top:10px">每两个人比一次，输的一方给赢的一方「赢家牌型倍数」的分。积分只用来记输赢，不涉及真钱。</p>
+    <div class="mdb"><span></span><button class="gold" data-close>知道了</button></div>
+  </div>
+</div>
+
+<style>
+.net input{width:100%;min-height:48px;font-size:22px;letter-spacing:.3em;text-align:center;border-radius:12px;border:1px solid rgba(240,196,90,.5);background:rgba(0,0,0,.3);color:var(--cream)}
+.net input:focus{outline:3px solid var(--gold)}
+.net .or{display:grid;gap:10px;margin-top:6px}
+.net .code{font:400 46px/1 "ZCOOL KuaiLe",sans-serif;color:var(--gold);letter-spacing:.12em;text-align:center;margin:6px 0}
+.net ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.net li{background:rgba(255,255,255,.08);border-radius:999px;padding:2px 12px;font-size:14px}
+#netMsg{min-height:1.5em;color:var(--gold)}
+.chipcode{display:inline-block;margin-left:6px;padding:0 10px;border-radius:8px;background:var(--gold);color:#4a0d12;font-weight:700}
+</style>
+<div id="net" class="md" hidden role="dialog" aria-label="和朋友联机">
+  <div class="box net">
+    <h2>和朋友联机</h2>
+    <div id="netBody"></div>
+    <p id="netMsg" aria-live="polite"></p>
+    <div class="mdb"><span></span><button class="ghost" data-close>关闭</button></div>
+  </div>
+</div>
+
+<div id="settings" class="md" hidden role="dialog" aria-label="设置">
+  <div class="box">
+    <h2>设置</h2>
+    <div id="setList" class="set"></div>
+    <p class="dim" style="font-size:13px;margin-top:10px">改人数会重开并清零积分（只管单机）。联机时，倍率和特殊牌型按发牌那个人的设置算。</p>
+    <div class="mdb"><button class="ghost" id="reset">积分清零</button><button class="gold" data-close>完成</button></div>
+  </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const RK=['','A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+const SN=['方块','梅花','红桃','黑桃'];
+const SY=['\u2666','\u2663','\u2665','\u2660'].map(s=>s+'\uFE0E');
+const CN=['','一','二','三','四','五','六','七','八','九'];
+const NAMES=['阿强','阿珍','老陈','小美','发哥'];
+const AV=['#2f7d6d','#b5651d','#3b5ba5','#a1386a','#6b7f2a'];
+const MULT={classic:[1,1,1,1,1,1,1,2,2,2,3,4,5,6,8],double:[1,1,2,3,4,5,6,7,8,9,10,11,12,13,15]};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const DEF={players:4,scheme:'classic',special:true,hint:true,speed:1,last:3};
+const cfg=Object.assign({},DEF,store.get('nyb-cfg',{}));
+const NET={on:false,rules:null,pl:{},names:{},ver:{},known:[false,false,false,false,false],unsub:[]};
+const RU=()=>NET.on&&NET.rules?NET.rules:cfg;
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+if(!MULT[cfg.scheme])cfg.scheme='classic';
+
+const val=c=>Math.min(c.r,10);
+const red=c=>c.s==0||c.s==2;
+const cmpC=(a,b)=>a.r-b.r||a.s-b.s;
+const cmpH=(a,b)=>a.lv-b.lv||cmpC(a.hi,b.hi);
+const lvName=lv=>lv==0?'没牛':lv<10?'牛'+CN[lv]:['牛牛','四花牛','五花牛','炸弹','五小牛'][lv-10];
+const mult=lv=>MULT[RU().scheme][lv];
+const tier=lv=>lv==0?0:lv<7?1:lv<10?2:3;
+const cname=c=>`<span class="cn${red(c)?' r':''}">${SY[c.s]}${RK[c.r]}</span>`;
+const fullDeck=()=>{const d=[];for(let s=0;s<4;s++)for(let r=1;r<=13;r++)d.push({r,s,id:r*4+s});return d};
+function shuffle(a){const u=new Uint32Array(a.length);crypto.getRandomValues(u);for(let i=a.length-1;i>0;i--){const j=u[i]%(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+
+/* ---------- 牌型计算 ---------- */
+function evalHand(cs){
+  let hi=cs[0];for(const c of cs)if(cmpC(c,hi)>0)hi=c;
+  const vs=cs.map(val),sum=vs.reduce((a,b)=>a+b,0);
+  if(RU().special){
+    if(cs.every(c=>c.r<5)&&sum<=10)return{lv:14,hi,group:null};
+    const cnt={};cs.forEach(c=>cnt[c.r]=(cnt[c.r]||0)+1);
+    const b=Object.keys(cnt).find(k=>cnt[k]==4);
+    if(b){let h=null;cs.forEach(c=>{if(c.r==b&&(!h||c.s>h.s))h=c});return{lv:13,hi:h,group:null,bomb:+b}}
+    const face=cs.filter(c=>c.r>10).length;
+    if(face==5)return{lv:12,hi,group:null};
+    if(face==4&&cs.some(c=>c.r==10))return{lv:11,hi,group:null};
+  }
+  let best=null;
+  for(let i=0;i<3;i++)for(let j=i+1;j<4;j++)for(let k=j+1;k<5;k++){
+    if((vs[i]+vs[j]+vs[k])%10)continue;
+    const p=(sum-vs[i]-vs[j]-vs[k])%10||10;
+    if(!best||p>best.lv)best={lv:p,group:[i,j,k]};
+  }
+  return best?{lv:best.lv,hi,group:best.group}:{lv:0,hi,group:null};
+}
+const order=e=>e.group?e.group.concat([0,1,2,3,4].filter(i=>!e.group.includes(i))):[0,1,2,3,4];
+
+function outlook(known,k,samples){
+  const used=new Set(known.map(c=>c.id)),rest=fullDeck().filter(c=>!used.has(c.id));
+  const dist=new Array(15).fill(0),byRank={};let n=0;
+  const add=x=>{const e=evalHand(known.concat(x));dist[e.lv]++;n++;return e};
+  if(k==1){for(const c of rest){const e=add([c]);byRank[c.r]=Math.max(byRank[c.r]??-1,e.lv)}}
+  else if(k==2){for(let i=0;i<rest.length;i++)for(let j=i+1;j<rest.length;j++)add([rest[i],rest[j]])}
+  else{for(let t=0;t<(samples||1500);t++){const pick=[],idx=new Set();while(pick.length<k){const x=Math.floor(Math.random()*rest.length);if(!idx.has(x)){idx.add(x);pick.push(rest[x])}}add(pick)}}
+  const p=f=>dist.reduce((a,v,lv)=>a+(f(lv)?v:0),0)/n;
+  return{exact:k<=2,any:p(l=>l>0),hi:p(l=>l>=7),nn:p(l=>l>=10),byRank};
+}
+
+/* ---------- 画牌 ---------- */
+const PIPS={2:[[1,0],[1,1]],3:[[1,0],[1,.5],[1,1]],4:[[0,0],[2,0],[0,1],[2,1]]};
+PIPS[5]=PIPS[4].concat([[1,.5]]);
+PIPS[6]=[[0,0],[2,0],[0,.5],[2,.5],[0,1],[2,1]];
+PIPS[7]=PIPS[6].concat([[1,.25]]);
+PIPS[8]=PIPS[6].concat([[1,.25],[1,.75]]);
+const SIDE=[[0,0],[2,0],[0,1/3],[2,1/3],[0,2/3],[2,2/3],[0,1],[2,1]];
+PIPS[9]=SIDE.concat([[1,.5]]);
+PIPS[10]=SIDE.concat([[1,1/6],[1,5/6]]);
+
+function rr(x,X,Y,W,H,R){x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath()}
+function suit(x,s,cx,cy,sz,rot){
+  x.save();x.translate(cx,cy);if(rot)x.rotate(Math.PI);x.scale(sz,sz);
+  const heart=f=>{x.moveTo(0,.42*f);x.bezierCurveTo(-.15,.25*f,-.5,.05*f,-.5,-.18*f);x.bezierCurveTo(-.5,-.38*f,-.35,-.48*f,-.24,-.48*f);x.bezierCurveTo(-.1,-.48*f,-.02,-.38*f,0,-.28*f);x.bezierCurveTo(.02,-.38*f,.1,-.48*f,.24,-.48*f);x.bezierCurveTo(.35,-.48*f,.5,-.38*f,.5,-.18*f);x.bezierCurveTo(.5,.05*f,.15,.25*f,0,.42*f);x.closePath()};
+  x.beginPath();
+  if(s==0){x.moveTo(0,-.5);x.lineTo(.38,0);x.lineTo(0,.5);x.lineTo(-.38,0);x.closePath();x.fill()}
+  else if(s==2){heart(1);x.fill()}
+  else if(s==3){x.save();x.translate(0,-.07);x.scale(.98,.9);heart(-1);x.restore();x.fill();x.beginPath();x.moveTo(0,.05);x.lineTo(.17,.5);x.lineTo(-.17,.5);x.closePath();x.fill()}
+  else{for(const[a,b]of[[0,-.25],[-.24,.07],[.24,.07]]){x.beginPath();x.arc(a,b,.215,0,Math.PI*2);x.fill()}x.beginPath();x.arc(0,.02,.12,0,Math.PI*2);x.fill();x.beginPath();x.moveTo(0,0);x.lineTo(.16,.5);x.lineTo(-.16,.5);x.closePath();x.fill()}
+  x.restore();
+}
+function fitText(x,t,px,py,maxW){const w=x.measureText(t).width;if(w>maxW){x.save();x.translate(px,py);x.scale(maxW/w,1);x.fillText(t,0,0);x.restore()}else x.fillText(t,px,py)}
+const SERIF='Georgia,"Times New Roman",serif';
+function drawFace(x,c,W,H){
+  const col=red(c)?'#c41f2f':'#1b1b24',t=RK[c.r];
+  rr(x,0,0,W,H,W*.07);x.fillStyle='#fffdf6';x.fill();x.lineWidth=Math.max(1,W*.008);x.strokeStyle='#cfc6b4';x.stroke();
+  x.fillStyle=col;x.textAlign='center';x.textBaseline='middle';
+  if(W<56){x.font=`700 ${W*.52}px ${SERIF}`;fitText(x,t,W*.5,H*.3,W*.82);suit(x,c.s,W*.5,H*.7,W*.46);return}
+  const idx=(px,py,rot)=>{x.save();x.translate(px,py);if(rot)x.rotate(Math.PI);x.fillStyle=col;x.font=`700 ${W*.155}px ${SERIF}`;fitText(x,t,0,0,W*.17);suit(x,c.s,0,H*.085,W*.1);x.restore()};
+  idx(W*.1,H*.075,0);idx(W*.9,H*.075,0);idx(W*.9,H*.925,1);idx(W*.1,H*.925,1);
+  if(c.r>10){
+    const fx=W*.22,fy=H*.14,fw=W*.56,fh=H*.72;
+    x.fillStyle=red(c)?'#fbe7e3':'#e9ecf5';x.fillRect(fx,fy,fw,fh);
+    x.save();x.beginPath();x.rect(fx,fy,fw,fh);x.clip();x.strokeStyle=red(c)?'rgba(196,31,47,.13)':'rgba(27,27,36,.11)';x.lineWidth=Math.max(.7,W*.006);
+    for(let i=-H;i<W+H;i+=W*.05){x.beginPath();x.moveTo(i,0);x.lineTo(i+H,H);x.stroke()}x.restore();
+    x.strokeStyle=col;x.lineWidth=W*.012;x.strokeRect(fx,fy,fw,fh);
+    x.strokeStyle='#d4a63c';x.lineWidth=W*.009;x.strokeRect(fx+W*.03,fy+W*.03,fw-W*.06,fh-W*.06);
+    x.fillStyle=col;x.font=`700 ${W*.34}px ${SERIF}`;x.fillText(t,W/2,H/2+W*.01);
+    suit(x,c.s,W/2,H*.265,W*.13);suit(x,c.s,W/2,H*.735,W*.13,1);
+  }else if(c.r==1){suit(x,c.s,W/2,H/2,W*.42)}
+  else{const X=[W*.32,W*.5,W*.68],y0=H*.2,y1=H*.8;for(const[cx,tt]of PIPS[c.r])suit(x,c.s,X[cx],y0+(y1-y0)*tt,W*.17,tt>.5)}
+}
+function drawBack(x,W,H){
+  rr(x,0,0,W,H,W*.07);x.fillStyle='#fffdf6';x.fill();
+  const i=W*.05;rr(x,i,i,W-2*i,H-2*i,W*.045);x.fillStyle='#9b1b2a';x.fill();
+  x.save();x.clip();x.strokeStyle='rgba(255,214,140,.26)';x.lineWidth=Math.max(.6,W*.006);
+  for(let k=-H;k<W+H;k+=W*.075){x.beginPath();x.moveTo(k,0);x.lineTo(k+H,H);x.moveTo(k,H);x.lineTo(k+H,0);x.stroke()}
+  x.restore();
+  x.lineWidth=Math.max(1,W*.012);x.strokeStyle='#f0c45a';rr(x,i*1.9,i*1.9,W-3.8*i,H-3.8*i,W*.03);x.stroke();
+  x.beginPath();x.arc(W/2,H/2,W*.2,0,Math.PI*2);x.fillStyle='#74101d';x.fill();x.stroke();
+  x.fillStyle='#f0c45a';x.font=`700 ${W*.22}px "ZCOOL KuaiLe","Noto Sans SC",sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText('牛',W/2,H/2+W*.01);
+}
+let IMG={};
+function img(c,w){
+  const key=(c=='back'?'b':c.id)+'_'+w;if(IMG[key])return IMG[key];
+  const h=Math.round(w*1.4),cv=document.createElement('canvas');cv.width=w*2;cv.height=h*2;
+  const x=cv.getContext('2d');x.scale(2,2);c=='back'?drawBack(x,w,h):drawFace(x,c,w,h);
+  return IMG[key]=cv.toDataURL('image/png');
+}
+
+/* ---------- 游戏状态 ---------- */
+let P=[];const S={round:0,phase:'idle',msg:'',anim:false};
+function initPlayers(){
+  const sv=store.get('nyb-score',null),ok=sv&&sv.n==cfg.players;
+  P=[{name:'我',ai:false,color:'#c8902a'}].concat(NAMES.slice(0,cfg.players-1).map((n,i)=>({name:n,ai:true,color:AV[i]})));
+  P.forEach((p,i)=>{p.score=ok?(sv.scores[i]||0):0;p.cards=[];p.known=[]});
+  S.round=ok?sv.round:0;
+}
+const save=()=>store.set('nyb-score',{n:cfg.players,scores:P.map(p=>p.score),round:S.round});
+const nextHidden=()=>P[0].known.findIndex(k=>!k);
+function deal(){
+  closeSq();
+  const d=shuffle(fullDeck());
+  P.forEach(p=>{p.cards=d.splice(0,5);p.known=[false,false,false,false,false];p.res=null;p.delta=null;p.rank=null});
+  S.round++;S.phase='open';S.anim=true;
+  S.msg='五张都扣着，先开几张？剩下的慢慢眯';
+  render();
+}
+function openN(n){
+  const me=P[0];for(let i=0;i<n;i++)me.known[i]=true;
+  if(n){cfg.last=n;store.set('nyb-cfg',cfg)}
+  if(NET.on)NET.chose=true;else{S.phase='squeeze';S.msg='点扣着的牌眯：掀角是眯角，掀边是眯边'}
+  render();
+  openSq(nextHidden());
+}
+const finish=()=>NET.on?netReveal():showdown();
+function showdown(){
+  closeSq();
+  P.forEach(p=>{p.res=evalHand(p.cards);p.known=p.known.map(()=>true);p.delta=0});
+  for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const w=cmpH(P[i].res,P[j].res)>0?i:j,l=w==i?j:i,a=mult(P[w].res.lv);P[w].delta+=a;P[l].delta-=a}
+  P.map((p,i)=>i).sort((a,b)=>cmpH(P[b].res,P[a].res)).forEach((i,k)=>P[i].rank=k+1);
+  P.forEach(p=>p.score+=p.delta);save();
+  const me=P[0];
+  S.msg=me.rank==1?`你最大，通吃 +${me.delta}`:me.rank==P.length?`你最小，输了 ${-me.delta}`:`你排第 ${me.rank}，${me.delta>=0?'赢了 +'+me.delta:'输了 '+(-me.delta)}`;
+  S.phase='show';render();
+}
+
+/* ---------- 牌桌渲染 ---------- */
+function tags(p,i){
+  if(p.rank)return `<span class="tg${p.rank==1?' bk':''}">${p.rank==1?'最大':'第 '+p.rank+' 名'}</span>`;
+  if(p.status)return `<span class="tg dim">${esc(p.status)}</span>`;
+  if(p.ai&&S.phase=='open'&&!NET.on)return '<span class="tg dim">开牌中…</span>';
+  return '';
+}
+function resLine(p,i,delay){
+  const e=p.res;
+  if(!e)return S.phase=='squeeze'&&p.ai?'<span class="dim">眯牌中…</span>':'';
+  return `<b class="res t${tier(e.lv)}" style="--d:${delay}ms">${lvName(e.lv)} ×${mult(e.lv)}</b>`+(p.delta!=null?`<span class="dl ${p.delta>=0?'up':'dn'}" style="--d:${delay+150}ms">${p.delta>=0?'+':''}${p.delta}</span>`:'');
+}
+function seat(p,i){
+  const e=p.res,show=!!e,ord=show?order(e):[0,1,2,3,4],base=(i-1)*260;
+  const cs=ord.map((ci,k)=>{const c=show?p.cards[ci]:null,cl=['mc'];if(S.anim)cl.push('deal');if(show)cl.push('flip');if(show&&e.group&&k==3)cl.push('gap');
+    return `<img class="${cl.join(' ')}" style="--d:${S.anim?(k*P.length+i)*45:base+k*40}ms" src="${img(show?c:'back',30)}" alt="${show?SN[c.s]+RK[c.r]:'暗牌'}">`}).join('');
+  const win=show&&p.delta>0;
+  return `<div class="seat${p.rank==1?' bk':''}${win?' win':''}"><div class="sh"><span class="av" style="background:${p.color}">${esc(p.name[0]||'?')}</span><b>${esc(p.name)}</b><span class="sc">${p.score}</span></div><div class="tgs">${tags(p,i)}</div><div class="row">${cs}</div><div class="rl">${resLine(p,i,base+300)}</div></div>`;
+}
+function groupText(cs,e){
+  if(e.lv==14)return '5 张都小于 5，总共不超过 10';
+  if(e.lv==13)return `四张 ${RK[e.bomb]}`;
+  if(e.lv==12)return '5 张都是 J、Q、K';
+  if(e.lv==11)return '4 张花牌加一张 10';
+  if(!e.group)return '任意三张都凑不出 10 的倍数';
+  const g=e.group.map(i=>cs[i]),r=[0,1,2,3,4].filter(i=>!e.group.includes(i)).map(i=>cs[i]);
+  return `${g.map(cname).join(' + ')} = ${g.reduce((a,c)=>a+val(c),0)}，剩 ${r.map(cname).join(' + ')} → ${e.lv==10?'个位 0':'个位 '+e.lv}`;
+}
+function tenText(known){
+  for(let i=0;i<known.length;i++)for(let j=i+1;j<known.length;j++)for(let k=j+1;k<known.length;k++)
+    if((val(known[i])+val(known[j])+val(known[k]))%10==0)return `<span>已凑十：${[known[i],known[j],known[k]].map(cname).join(' + ')}</span>`;
+  return known.length>=3?'<span class="dim">已知的牌还凑不出十</span>':'';
+}
+function hintHTML(compact){
+  if(!cfg.hint)return '';
+  const me=P[0],known=me.cards.filter((c,i)=>me.known[i]),k=5-known.length;
+  if(!me.cards.length||!known.length)return '';
+  if(k==0){const e=evalHand(me.cards);return `<div class="hint done"><span class="bigr">${lvName(e.lv)}</span><span class="x">×${mult(e.lv)}</span><span>${groupText(me.cards,e)}</span></div>`}
+  const o=outlook(known,k),pc=v=>Math.round(v*100),ap=o.exact?'':'约 ';
+  let h=`<div class="hint"><div class="hrow"><b>还有 ${k} 张没看</b>${tenText(known)}</div>`;
+  if(!(compact&&k==1))h+=`<div class="bars">${[['有牛',o.any],['牛七以上',o.hi],['牛牛以上',o.nn]].map(([l,v])=>`<div class="bar"><span>${l}</span><i style="--w:${pc(v)}%"></i><em>${ap}${pc(v)}%</em></div>`).join('')}</div>`;
+  if(k==1)h+=`<div class="chips" aria-label="最后一张补什么">${RK.slice(1).map((n,j)=>{const lv=o.byRank[j+1];return lv==null?`<span class="chip no"><b>${n}</b>没了</span>`:`<span class="chip l${tier(lv)}"><b>${n}</b>${lvName(lv)}</span>`}).join('')}</div>`;
+  return h+'</div>';
+}
+function acts(){
+  switch(S.phase){
+    case'nwait':return netCanDeal()?'<button class="gold big" data-a="deal">发牌</button>':'';
+    case'nrev':return netCanSkip()?'<button class="ghost" data-a="skip">不等了，直接开</button>':'';
+    case'nload':case'nerr':return '';
+    case'open':return[1,2,3,4].map(v=>`<button class="${v==cfg.last?'gold':'ghost'}" data-a="open" data-v="${v}">开 ${v} 张</button>`).join('')+'<button class="ghost" data-a="open" data-v="0">一张不开，全眯</button>';
+    case'squeeze':return P[0].known.every(Boolean)?`<button class="gold big" data-a="show">${NET.on?'亮牌':'开牌比大小'}</button>`:'<button class="gold" data-a="sq">眯牌</button><button class="ghost" data-a="all">全部翻开</button>';
+    case'show':return '<button class="gold big" data-a="deal">下一局</button>';
+    default:return '<button class="gold big" data-a="deal">开始发牌</button>';
+  }
+}
+function render(){
+  if(NET.on)netSync();
+  const me=P[0];
+  $('#round').textContent=`第 ${Math.max(1,S.round)} 局`;
+  $('#mode').innerHTML=NET.on?`房间<span class="chipcode">${esc(NET.code)}</span>`:'南方牛牛 · 通比';
+  $('#netBtn').textContent=NET.on?'房间':'和朋友联机';
+  $('#opps').innerHTML=P.slice(1).map((p,i)=>seat(p,i+1)).join('');
+  $('#msg').innerHTML=`<span>${esc(S.msg)}</span>`;
+  $('#me').className=me.rank==1?'bk':'';
+  $('#mehead').innerHTML=`<span class="av" style="background:${me.color}">我</span><b>我</b><span class="tgs" style="margin:0">${tags(me,0)}</span>${me.res?`<span class="rl" style="margin:0">${resLine(me,0,(P.length-1)*260+300)}</span>`:''}<span class="sc">${me.score}</span>`;
+  const allK=me.known.length&&me.known.every(Boolean),e=allK&&(cfg.hint||S.phase=='show')?evalHand(me.cards):null,ord=e?order(e):[0,1,2,3,4];
+  $('#mycards').innerHTML=me.cards.length?ord.map((ci,k)=>{const c=me.cards[ci],kn=me.known[ci],can=!kn&&(S.phase=='squeeze'||S.phase=='open');
+    return `<button class="myc${can?' can':''}${e&&e.group&&k==3?' gap':''}${S.anim?' deal':''}" data-i="${ci}" style="--d:${k*P.length*45}ms" aria-label="${kn?SN[c.s]+RK[c.r]:'暗牌'}"><img src="${img(kn?c:'back',88)}" alt="">${kn?'':`<span class="tag">${can?'点我眯':'扣着'}</span>`}</button>`}).join(''):'';
+  $('#hint').innerHTML=hintHTML(false);
+  $('#acts').innerHTML=acts();
+  S.anim=false;
+}
+
+/* ---------- 眯牌 ---------- */
+const cv=$('#cv');
+const SQ={i:-1,W:200,H:280,Mg:30,dpr:1,drag:null,A:null,v:null,revealed:false,anim:0,raf:0};
+function sizeSq(){
+  let W=Math.min(innerWidth*.66,(innerHeight-(P[0].known.filter(k=>!k).length>1?400:360))/1.72,300);W=Math.max(W,150);
+  SQ.W=W;SQ.H=W*1.4;SQ.Mg=W*.16;SQ.dpr=devicePixelRatio||1;
+  const cw=W+2*SQ.Mg,ch=SQ.H+2*SQ.Mg;cv.style.width=cw+'px';cv.style.height=ch+'px';cv.width=Math.round(cw*SQ.dpr);cv.height=Math.round(ch*SQ.dpr);
+}
+function cardPoly(W,H,R){const p=[];for(const[cx,cy,a0]of[[W-R,R,-Math.PI/2],[W-R,H-R,0],[R,H-R,Math.PI/2],[R,R,Math.PI]])for(let k=0;k<=6;k++){const a=a0+k/6*Math.PI/2;p.push([cx+R*Math.cos(a),cy+R*Math.sin(a)])}return p}
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
+function clipPoly(poly,m,n,sg){const out=[];for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],da=sg*dot([a[0]-m[0],a[1]-m[1]],n),db=sg*dot([b[0]-m[0],b[1]-m[1]],n);if(da>=0)out.push(a);if((da>=0)!=(db>=0)){const t=da/(da-db);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}}return out}
+function path(x,p){x.beginPath();p.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.closePath()}
+function fold(){if(!SQ.v)return null;const L=Math.hypot(SQ.v[0],SQ.v[1]);if(L<1)return null;const n=[SQ.v[0]/L,SQ.v[1]/L];return{n,d:L/2,m:[SQ.A[0]+SQ.v[0]/2,SQ.A[1]+SQ.v[1]/2]}}
+function extent(A,n){return Math.max(...[[0,0],[SQ.W,0],[0,SQ.H],[SQ.W,SQ.H]].map(c=>dot([c[0]-A[0],c[1]-A[1]],n)))}
+const refl=(p,f)=>{const s=dot([p[0]-f.m[0],p[1]-f.m[1]],f.n);return[p[0]-2*s*f.n[0],p[1]-2*s*f.n[1]]};
+function guides(x){
+  const{W,H}=SQ,r=W*.13;x.save();x.strokeStyle='rgba(255,226,150,.85)';x.lineWidth=3;x.lineCap='round';
+  [[0,0,0],[W,0,Math.PI/2],[W,H,Math.PI],[0,H,-Math.PI/2]].forEach(([cx,cy,a])=>{x.beginPath();x.arc(cx,cy,r,a+.15,a+Math.PI/2-.15);x.stroke()});
+  x.setLineDash([2,7]);const g=7,l=H*.16,lw=W*.16;
+  [[g,H/2-l,g,H/2+l],[W-g,H/2-l,W-g,H/2+l],[W/2-lw,g,W/2+lw,g],[W/2-lw,H-g,W/2+lw,H-g]].forEach(([a,b,c,d])=>{x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()});
+  x.restore();
+}
+function drawSq(){
+  const x=cv.getContext('2d'),{W,H,Mg,dpr}=SQ,c=P[0].cards[SQ.i],R=W*.07;
+  x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,cv.width,cv.height);x.translate(Mg,Mg);
+  const shade=(poly,blur,off)=>{x.save();x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=blur;x.shadowOffsetY=off;path(x,poly);x.fillStyle='#fffdf6';x.fill();x.restore()};
+  const poly=cardPoly(W,H,R),f=fold();
+  if(SQ.revealed||!f){shade(poly,W*.1,W*.04);SQ.revealed?drawFace(x,c,W,H):(drawBack(x,W,H),SQ.drag||guides(x));return}
+  /* 牌扣在桌上：没掀起的部分还是牌背；掀起来的部分翻过去，露出牌面；原来的位置露出桌面 */
+  const keep=clipPoly(poly,f.m,f.n,1),lifted=clipPoly(poly,f.m,f.n,-1);
+  if(keep.length>2){shade(keep,W*.1,W*.04);x.save();path(x,keep);x.clip();drawBack(x,W,H);x.restore()}
+  if(lifted.length>2){
+    const flap=lifted.map(p=>refl(p,f)),n=f.n,k=2*dot(f.m,n);
+    shade(flap,W*.09,W*.05);
+    x.save();path(x,flap);x.clip();
+    x.transform(1-2*n[0]*n[0],-2*n[0]*n[1],-2*n[0]*n[1],1-2*n[1]*n[1],k*n[0],k*n[1]);
+    x.transform(-1,0,0,1,W,0);
+    drawFace(x,c,W,H);x.restore();
+    x.save();path(x,flap);x.clip();const d=Math.min(W*.25,f.d);
+    const g=x.createLinearGradient(f.m[0],f.m[1],f.m[0]+n[0]*d,f.m[1]+n[1]*d);
+    g.addColorStop(0,'rgba(60,40,20,.28)');g.addColorStop(.3,'rgba(255,255,255,.14)');g.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle=g;x.fillRect(-W,-H,3*W,3*H);x.restore();
+    x.save();path(x,flap);x.strokeStyle='rgba(120,100,70,.5)';x.lineWidth=1;x.stroke();x.restore();
+  }
+}
+const redraw=()=>{if(!SQ.raf)SQ.raf=requestAnimationFrame(()=>{SQ.raf=0;drawSq()})};
+function pt(e){const r=cv.getBoundingClientRect(),k=(SQ.W+2*SQ.Mg)/r.width;return[(e.clientX-r.left)*k-SQ.Mg,(e.clientY-r.top)*k-SQ.Mg]}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+cv.addEventListener('pointerdown',e=>{
+  if(SQ.revealed||SQ.anim)return;
+  const p=pt(e),{W,H}=SQ,gx=clamp(p[0],0,W),gy=clamp(p[1],0,H);
+  const cx=gx<W*.3?0:gx>W*.7?W:null,cy=gy<H*.22?0:gy>H*.78?H:null;
+  let mode,A,dir;
+  if(cx!==null&&cy!==null){mode='corner';A=[cx,cy];dir=[cx?-1:1,cy?-1:1]}
+  else{const s=[[gx,'l'],[W-gx,'r'],[gy,'t'],[H-gy,'b']].sort((a,b)=>a[0]-b[0])[0][1];mode='edge';
+    ({l:()=>{A=[0,gy];dir=[1,0]},r:()=>{A=[W,gy];dir=[-1,0]},t:()=>{A=[gx,0];dir=[0,1]},b:()=>{A=[gx,H];dir=[0,-1]}})[s]()}
+  SQ.drag={g:p,mode,dir};SQ.A=A;SQ.v=null;
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  const ml=$('#sqmode');ml.textContent=mode=='corner'?'眯角 · 看角上的点数':(dir[0]?'眯长边 · 数边上的花点':'眯短边 · 看顶上一排');ml.classList.add('on');
+  e.preventDefault();redraw();
+});
+cv.addEventListener('pointermove',e=>{
+  const D=SQ.drag;if(!D)return;
+  const p=pt(e),dx=(p[0]-D.g[0])*cfg.speed,dy=(p[1]-D.g[1])*cfg.speed;let v;
+  if(D.mode=='corner')v=[Math.max(0,dx*D.dir[0])*D.dir[0],Math.max(0,dy*D.dir[1])*D.dir[1]];
+  else{const s=Math.max(0,dx*D.dir[0]+dy*D.dir[1]);v=[D.dir[0]*s,D.dir[1]*s]}
+  const L=Math.hypot(v[0],v[1]);
+  if(L>0){const ext=extent(SQ.A,[v[0]/L,v[1]/L]);if(L/2>ext*1.02){const k=ext*2.04/L;v=[v[0]*k,v[1]*k]}}
+  SQ.v=v;redraw();
+});
+function tween(k,ms,done){const v0=SQ.v.slice(),t0=performance.now();SQ.anim=1;const step=t=>{const p=Math.min(1,(t-t0)/ms),s=1+(k-1)*(1-(1-p)**3);SQ.v=[v0[0]*s,v0[1]*s];drawSq();if(p<1)requestAnimationFrame(step);else{SQ.anim=0;done()}};requestAnimationFrame(step)}
+function release(){
+  if(!SQ.drag)return;SQ.drag=null;$('#sqmode').classList.remove('on');
+  const f=fold();if(!f){drawSq();return}
+  const ext=extent(SQ.A,f.n);
+  if(f.d/ext>=.5)tween(ext*1.06/f.d,200,reveal);else tween(0,200,()=>{SQ.v=null;drawSq()});
+}
+cv.addEventListener('pointerup',release);cv.addEventListener('pointercancel',release);
+function reveal(){
+  if(SQ.revealed)return;
+  SQ.revealed=true;SQ.v=null;P[0].known[SQ.i]=true;
+  try{navigator.vibrate&&navigator.vibrate(25)}catch(_){}
+  cv.classList.remove('pop');void cv.offsetWidth;cv.classList.add('pop');
+  drawSq();$('#sqt').innerHTML=`这张是 ${cname(P[0].cards[SQ.i])}`;
+  sqInfo();render();
+}
+function sqInfo(){
+  const me=P[0],nx=nextHidden();
+  $('#sqmine').innerHTML=me.cards.map((c,i)=>`<img class="${i==SQ.i?'cur':''}" src="${img(me.known[i]?c:'back',30)}" alt="${me.known[i]?SN[c.s]+RK[c.r]:'暗牌'}">`).join('');
+  $('#sqhint').innerHTML=hintHTML(true);
+  if(!SQ.revealed)$('#sqt').textContent=`眯第 ${SQ.i+1} 张`;
+  $('#sqflip').hidden=SQ.revealed;
+  $('#sqnext').hidden=!(SQ.revealed&&nx>=0);
+  $('#sqshow').hidden=!(SQ.revealed&&nx<0);$('#sqshow').textContent=NET.on?'亮牌':'开牌比大小';
+  $('#sqx').textContent=SQ.revealed?'回牌桌':'先放着';
+}
+function openSq(i){
+  if(i<0)return;
+  SQ.i=i;SQ.revealed=P[0].known[i];SQ.v=null;SQ.drag=null;
+  $('#sq').hidden=false;sizeSq();drawSq();sqInfo();
+}
+function closeSq(){$('#sq').hidden=true;SQ.drag=null}
+$('#sqx').onclick=()=>{closeSq();render()};
+$('#sqflip').onclick=reveal;
+$('#sqnext').onclick=()=>openSq(nextHidden());
+$('#sqshow').onclick=finish;
+addEventListener('resize',()=>{if(!$('#sq').hidden){sizeSq();drawSq()}});
+
+/* ---------- 规则与设置 ---------- */
+const SET=[['players','人数',[[2,'2 人'],[3,'3 人'],[4,'4 人'],[5,'5 人'],[6,'6 人']]],['scheme','倍率',[['classic','经典'],['double','牛几几倍']]],['special','特殊牌型',[[true,'开'],[false,'关']]],['hint','牛几提示',[[true,'开'],[false,'关']]],['speed','眯牌手感',[[.55,'慢慢眯'],[1,'跟手']]]];
+function renderSet(){
+  $('#setList').innerHTML=SET.map(([k,l,opts],a)=>`<div><label>${l}</label><div class="seg" data-a="${a}">${opts.map(([v,t],j)=>`<button data-j="${j}" aria-pressed="${cfg[k]===v}">${t}</button>`).join('')}</div></div>`).join('');
+  const lvs=cfg.special?[14,13,12,11,10,9,8,7,6,5,4,3,2,1,0]:[10,9,8,7,6,5,4,3,2,1,0],mx=MULT[cfg.scheme][cfg.special?14:10];
+  $('#schemeName').textContent=cfg.scheme=='classic'?'经典':'牛几几倍';
+  $('#rankList').innerHTML=lvs.map(lv=>`<div><span>${lvName(lv)}</span><i style="--w:${Math.max(4,mult(lv)/mx*100)}%"></i><em>×${mult(lv)}</em></div>`).join('');
+}
+$('#setList').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const[k,,opts]=SET[+b.parentNode.dataset.a],v=opts[+b.dataset.j][0],old=cfg[k];
+  cfg[k]=v;store.set('nyb-cfg',cfg);renderSet();
+  if(k=='players'&&v!==old&&!NET.on){initPlayers();deal()}else render();
+};
+$('#reset').onclick=()=>{if(NET.on)return;P.forEach(p=>p.score=0);S.round=0;save();deal();$('#settings').hidden=true};
+document.addEventListener('click',e=>{
+  const o=e.target.closest('[data-open]');if(o){renderSet();if(o.dataset.open=='net')netPanel();$('#'+o.dataset.open).hidden=false;return}
+  if(e.target.closest('[data-close]')||e.target.classList.contains('md'))document.querySelectorAll('.md').forEach(m=>m.hidden=true);
+});
+addEventListener('keydown',e=>{if(e.key=='Escape'){const open=[...document.querySelectorAll('.md')].some(m=>!m.hidden);if(open)document.querySelectorAll('.md').forEach(m=>m.hidden=true);else if(!$('#sq').hidden){closeSq();render()}}});
+
+$('#acts').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;const v=+b.dataset.v;
+  ({open:()=>openN(v),sq:()=>openSq(nextHidden()),all:()=>{P[0].known.fill(true);render()},show:finish,deal:()=>NET.on?netDeal():deal(),skip:netSkip})[b.dataset.a]?.();
+};
+$('#mycards').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;
+  if(P[0].known[i])return;
+  if(S.phase=='open'){if(NET.on)NET.chose=true;else{S.phase='squeeze';S.msg='点扣着的牌眯：掀角是眯角，掀边是眯边'}render()}
+  if(S.phase=='squeeze')openSq(i);
+};
+
+initPlayers();renderSet();deal();
+/* ---------- 联机（自己的服务器） ---------- */
+const num=v=>Number.isFinite(v)?v:0;
+const idCard=id=>({r:Math.floor(id/4),s:id%4,id});
+const validIds=c=>Array.isArray(c)&&c.length==5&&c.every(x=>Number.isInteger(x)&&x>=4&&x<=55)&&new Set(c).size==5;
+const colorOf=id=>{let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))|0;return AV[Math.abs(h)%AV.length]};
+const HAS_SERVER=/^https?:$/.test(location.protocol);
+const TOKEN=(()=>{let t=store.get('nyb-token','');if(!/^[a-f0-9]{32}$/.test(t)){t=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');store.set('nyb-token',t)}return t})();
+const netMsg=t=>{$('#netMsg').textContent=t||''};
+async function api(what,body){
+  const r=await fetch('/api/'+what,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({token:TOKEN,code:NET.code},body))});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||'网络出错，稍后再试');
+  return j;
+}
+const myName=()=>{const i=$('#nick');const n=(i?i.value:store.get('nyb-name','')).trim().slice(0,12);if(n)store.set('nyb-name',n);return n};
+const inviteLink=()=>location.origin+location.pathname+'#r'+NET.code;
+
+function netPanel(){
+  const b=$('#netBody');
+  if(!HAS_SERVER){b.innerHTML='<p>这个页面是直接从文件打开的，没有连上服务器。先按说明启动 server.js，再用浏览器打开服务器的网址。</p><p class="dim">没联机时照样可以和电脑玩。</p>';return}
+  if(NET.on){
+    const ps=(NET.st&&NET.st.players)||[];
+    b.innerHTML=`<p>你在这个房间：</p><div class="code">${esc(NET.code)}</div><p>把邀请链接发给朋友，打开就能进；或者让他们在首页输入房间号。</p><div class="or"><button class="gold" id="copy">复制邀请链接</button></div><p class="dim" style="word-break:break-all;font-size:13px">${esc(inviteLink())}</p><p class="dim">在座 ${ps.length} 人：</p><ul>${ps.map(p=>`<li>${esc(p.id==NET.st.you?'我':p.name)}${p.online?'':' · 离线'}</li>`).join('')}</ul><div class="mdb"><span></span><button class="ghost" id="leave">离开房间</button></div>`;
+    $('#copy').onclick=()=>{navigator.clipboard.writeText(inviteLink()).then(()=>netMsg('已复制，发给朋友就行'),()=>netMsg('复制不了，长按上面的链接手动复制'))};
+    $('#leave').onclick=netLeave;
+    return;
+  }
+  const pre=(location.hash.match(/^#r(\d{4})$/)||[])[1]||'';
+  b.innerHTML=`<div class="or"><label for="nick" class="dim" style="font-size:14px">你的昵称</label><input id="nick" maxlength="12" autocomplete="nickname" placeholder="朋友们看到的名字" value="${esc(store.get('nyb-name',''))}" style="letter-spacing:0;font-size:18px"><button class="gold big" id="mk">开个新房间</button><p class="dim" style="text-align:center;margin:4px 0">或者输入朋友给你的房间号</p><input id="code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位数字" value="${pre}" aria-label="房间号"><button class="gold" id="jn">加入房间</button></div><p class="dim" style="margin-top:12px;font-size:13px">发牌和比牌都在服务器上算，谁都看不到别人没亮的牌。积分只记输赢，不涉及真钱。</p>`;
+  $('#mk').onclick=netCreate;
+  $('#jn').onclick=()=>{const c=$('#code').value.trim();if(/^\d{4}$/.test(c))netJoin(c);else netMsg('房间号是 4 位数字')};
+  $('#code').onkeydown=e=>{if(e.key=='Enter')$('#jn').click()};
+}
+async function netCreate(){
+  const name=myName();if(!name){netMsg('先起个昵称');return}
+  if(NET.busy)return;NET.busy=true;netMsg('正在开房…');
+  try{NET.code='';const j=await api('create',{name});netStart(j.code)}catch(e){netMsg(e.message)}finally{NET.busy=false}
+}
+async function netJoin(code,name){
+  name=name||myName();if(!name){netMsg('先起个昵称');return}
+  if(NET.busy)return;NET.busy=true;netMsg('正在进房…');
+  try{const j=await api('join',{code,name});netStart(j.code)}catch(e){netMsg(e.message)}finally{NET.busy=false}
+}
+function netStart(code){
+  closeSq();
+  Object.assign(NET,{on:true,code,st:null,round:-1,hand:null,chose:false,off:0});
+  NET.known.fill(false);
+  try{history.replaceState(null,'','#r'+code)}catch(e){}
+  $('#net').hidden=true;netMsg('');
+  if(NET.es)NET.es.close();
+  const es=new EventSource(`/api/events?code=${code}&token=${TOKEN}`);NET.es=es;NET.fails=0;
+  es.onmessage=e=>{let st;try{st=JSON.parse(e.data)}catch(_){return}NET.fails=0;NET.st=st;NET.off=num(st.now)-Date.now();netState()};
+  es.onerror=()=>{if(!NET.on||NET.es!==es)return;if(es.readyState===2){netStop('房间已经不在了（服务器可能重启过），重新开一个吧');return}NET.fails++;if(NET.fails>5&&!NET.st){es.close();netStop('进不去这个房间了（可能服务器重启过），重新开一个吧');return}S.msg='连接断了，正在重连…';render()};
+  S.msg='正在连接…';render();
+}
+function netState(){
+  const st=NET.st;
+  const ru=st.rules||{};NET.rules={scheme:MULT[ru.scheme]?ru.scheme:'classic',special:ru.special!==false};
+  if(st.round!==NET.round){
+    NET.round=st.round;NET.known.fill(false);NET.chose=false;S.anim=st.phase=='play';closeSq();
+    NET.hand=validIds(st.hand)?st.hand.map(idCard):null;
+    const me=(st.players||[]).find(p=>p.id==st.you);
+    if(me&&me.revealed)NET.known.fill(true);
+  }else if(!NET.hand&&validIds(st.hand))NET.hand=st.hand.map(idCard);
+  render();
+  if(!$('#net').hidden)netPanel();
+}
+function netStop(why){
+  if(NET.es){NET.es.close();NET.es=null}
+  NET.on=false;NET.code='';NET.rules=null;NET.st=null;
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  closeSq();initPlayers();deal();
+  if(why){S.msg=why;render()}
+}
+async function netLeave(){
+  try{await api('act',{action:'leave'})}catch(e){}
+  $('#net').hidden=true;netStop();
+}
+const act=a=>api('act',{action:a,rules:{scheme:cfg.scheme,special:!!cfg.special}}).catch(e=>{S.msg=e.message;render()});
+const srvNow=()=>Date.now()+(NET.off||0);
+function netCanDeal(){const st=NET.st;if(!st)return false;const on=st.players.filter(p=>p.online).length;return on>=2&&(st.phase!='play'||srvNow()-st.dealtAt>120000)}
+function netCanSkip(){const st=NET.st;return st&&st.phase=='play'&&srvNow()-st.dealtAt>40000}
+const netDeal=()=>act('deal');
+const netSkip=()=>act('skip');
+function netReveal(){closeSq();if(!NET.hand)return;NET.known.fill(true);render();act('reveal')}
+function netSync(){
+  const st=NET.st;
+  if(!st){P=[{id:'me',ai:false,name:'我',color:'#c8902a',score:0,cards:[],known:NET.known}];S.phase='nwait';S.round=0;return}
+  const ps=Array.isArray(st.players)?st.players:[];
+  const me=ps.find(p=>p.id==st.you)||{id:st.you,seated:false,score:0};
+  const show=st.phase=='show';
+  P=[me].concat(ps.filter(p=>p.id!=st.you)).map(q=>{
+    const mine=q.id==st.you;
+    const p={id:q.id,ai:!mine,name:mine?'我':String(q.name||'玩家'),color:mine?'#c8902a':colorOf(q.id),score:num(q.score)};
+    if(mine){p.cards=q.seated&&NET.hand?NET.hand:[];p.known=NET.known}
+    else p.cards=validIds(q.cards)?q.cards.map(idCard):null;
+    p.res=p.cards&&p.cards.length==5&&(!mine||show&&q.revealed)?evalHand(p.cards):null;
+    p.delta=show&&q.seated&&q.revealed?num(q.delta):null;
+    p.rank=show&&q.rank||null;
+    p.status=mine&&q.seated?'':!q.seated?(st.round?'下局再上':'等开局'):q.skipped?'没亮牌，不算':q.revealed?'':'眯牌中…';
+    if(!mine&&!q.online&&!show)p.status=(p.status?p.status+' · ':'')+'离线';
+    return p;
+  });
+  S.round=st.round;
+  const on=ps.filter(p=>p.online).length,seated=ps.filter(p=>p.seated),rv=seated.filter(p=>p.revealed).length;
+  if(st.phase=='wait'||!me.seated){
+    S.phase='nwait';
+    S.msg=st.phase=='wait'?`房间号 ${st.code}：把邀请链接发给朋友，人齐了点「发牌」（在线 ${on} 人）`:show?`这局结束了，点「发牌」开下一局（在线 ${on} 人）`:'这一局已经开始了，你下一局再上';
+  }else if(show){
+    S.phase='show';const d=P[0].delta,rk=P[0].rank;
+    S.msg=rk==null?'这局你没亮牌，不算':rk==1?`你最大，通吃 +${d}`:rk==rv?`你最小，输了 ${-d}`:`你排第 ${rk}，${d>=0?'赢了 +'+d:'输了 '+(-d)}`;
+  }else if(me.revealed){S.phase='nrev';S.msg=`等其他人亮牌（${rv}/${seated.length}）`}
+  else if(!NET.hand){S.phase='nload';S.msg='正在拿牌…'}
+  else if(!NET.chose&&!NET.known.some(Boolean)){S.phase='open';S.msg='五张都扣着，先开几张？剩下的慢慢眯'}
+  else{S.phase='squeeze';S.msg=NET.known.every(Boolean)?'牌都看完了，点「亮牌」':'点扣着的牌眯：掀角是眯角，掀边是眯边'}
+}
+setInterval(()=>{if(NET.on&&(S.phase=='nrev'||S.phase=='nwait'||S.phase=='show'))render()},5000);
+if(HAS_SERVER&&/^#r\d{4}$/.test(location.hash)){
+  const c=location.hash.slice(2),n=store.get('nyb-name','');
+  if(n)netJoin(c,n);else{netPanel();$('#net').hidden=false}
+}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{IMG={};render();if(!$('#sq').hidden){drawSq();sqInfo()}});
+}
+</script>
+</body>
+</html>
