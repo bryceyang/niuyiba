@@ -57,6 +57,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .mc.gap{margin-left:9px}
 .rl{display:flex;align-items:baseline;gap:8px;min-height:24px;margin-top:4px;font-size:14px}
 .res{font-weight:700}.res.t0{color:var(--dim)}.res.t2{color:var(--gold)}.res.t3{color:#4a0d12;background:var(--gold);padding:0 6px;border-radius:5px}
+.tie{font-size:13px;color:var(--dim);white-space:nowrap}
 .dl{margin-left:auto;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}.dl.up{color:var(--up)}.dl.dn{color:var(--dn)}
 @keyframes deal{from{opacity:0;transform:translateY(-60px) rotate(-12deg) scale(.6)}}
 @keyframes flip{from{transform:rotateY(90deg)}}
@@ -132,10 +133,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #cv.pop{animation:cvpop .35s ease-out}
 </style>
 <div id="sq" class="ov" hidden role="dialog" aria-label="眯牌">
-  <div class="sqtop"><span id="sqt">眯牌</span><button id="sqx" class="ghost">先放着</button></div>
+  <div class="sqtop"><span id="sqt">眯牌</span><span><button id="sqcv" class="ghost" style="min-height:36px;font-size:13px;margin-right:6px"></button><button id="sqx" class="ghost">先放着</button></span></div>
   <div id="sqmine"></div>
   <div class="stage"><span id="sqmode"></span><canvas id="cv" aria-label="拖动牌角或牌边来眯牌"></canvas></div>
-  <p class="sqtip">牌扣在桌上。掀<b>四个角</b>是眯角，先看角上的点数；掀<b>四条边</b>是眯边，数边上的花点。掀过一半松手就翻开。</p>
+  <p class="sqtip">牌扣在桌上，手指挡着角上的数字。掀<b>四个角</b>是眯角，掀<b>四条边</b>是眯边，慢慢数花点；掀过一半松手就翻开。</p>
   <div id="sqhint"></div>
   <div class="sqb">
     <button id="sqflip" class="ghost">直接翻开</button>
@@ -172,7 +173,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
     <h3>一局的流程</h3>
     <ol>
       <li>每人发五张，全部扣着。</li>
-      <li>自己选先开几张（1 到 4 张，或者一张不开全眯）。</li>
+      <li>自己选先开几张（1 到 4 张，或者一张不开全眯、一张不眯全开）。每开一张，其他人马上就能看到。</li>
       <li>剩下的扣着眯：掀牌角是眯角，看角上的点数；掀牌边是眯边，数边上的花点。</li>
       <li>开牌通比：每两个人都比一次，谁大谁赢。</li>
     </ol>
@@ -229,9 +230,9 @@ const SY=['\u2666','\u2663','\u2665','\u2660'].map(s=>s+'\uFE0E');
 const CN=['','一','二','三','四','五','六','七','八','九'];
 const NAMES=['阿强','阿珍','老陈','小美','发哥'];
 const AV=['#2f7d6d','#b5651d','#3b5ba5','#a1386a','#6b7f2a'];
-const MULT={classic:[1,1,1,1,1,1,1,2,2,2,3,4,5,6,8],double:[1,1,2,3,4,5,6,7,8,9,10,11,12,13,15]};
+const MULT={classic:[1,1,1,1,1,1,1,2,3,4,5,5,6,8,10],double:[1,1,2,3,4,5,6,7,8,9,10,11,12,13,15]};
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const DEF={players:4,scheme:'classic',special:true,hint:true,speed:1,last:3};
+const DEF={players:4,scheme:'classic',special:true,hint:true,speed:.8,last:3,cover:true};
 const cfg=Object.assign({},DEF,store.get('nyb-cfg',{}));
 const NET={on:false,rules:null,pl:{},names:{},ver:{},known:[false,false,false,false,false],unsub:[]};
 const RU=()=>NET.on&&NET.rules?NET.rules:cfg;
@@ -305,35 +306,77 @@ function suit(x,s,cx,cy,sz,rot){
   x.restore();
 }
 function fitText(x,t,px,py,maxW){const w=x.measureText(t).width;if(w>maxW){x.save();x.translate(px,py);x.scale(maxW/w,1);x.fillText(t,0,0);x.restore()}else x.fillText(t,px,py)}
-const SERIF='Georgia,"Times New Roman",serif';
-function drawFace(x,c,W,H){
-  const col=red(c)?'#c41f2f':'#1b1b24',t=RK[c.r];
-  rr(x,0,0,W,H,W*.07);x.fillStyle='#fffdf6';x.fill();x.lineWidth=Math.max(1,W*.008);x.strokeStyle='#cfc6b4';x.stroke();
+const SERIF='Georgia,"Times New Roman",serif',SANS='"Helvetica Neue",Arial,"PingFang SC",sans-serif',GOLD='#d9a730';
+function paper(x,W,H){rr(x,0,0,W,H,W*.07);const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#ffffff');g.addColorStop(1,'#f2eee4');x.fillStyle=g;x.fill();x.lineWidth=Math.max(1,W*.007);x.strokeStyle='#c9c0ad';x.stroke()}
+function emblem(x,r,cx,cy,s,col){
+  x.save();x.translate(cx,cy);x.scale(s,s);x.lineJoin='round';x.lineWidth=.06;x.strokeStyle=col;x.fillStyle=GOLD;
+  if(r==13){
+    x.beginPath();x.moveTo(-.55,.35);x.lineTo(-.62,-.25);x.lineTo(-.28,.05);x.lineTo(0,-.4);x.lineTo(.28,.05);x.lineTo(.62,-.25);x.lineTo(.55,.35);x.closePath();x.fill();x.stroke();
+    for(const[a,b]of[[-.62,-.31],[0,-.47],[.62,-.31]]){x.beginPath();x.arc(a,b,.08,0,7);x.fill();x.stroke()}
+    x.fillStyle=col;x.fillRect(-.55,.2,1.1,.15);
+  }else if(r==12){
+    x.beginPath();x.moveTo(-.5,.35);x.quadraticCurveTo(-.58,-.2,-.25,-.15);x.quadraticCurveTo(0,-.48,.25,-.15);x.quadraticCurveTo(.58,-.2,.5,.35);x.closePath();x.fill();x.stroke();
+    x.beginPath();x.arc(0,-.44,.09,0,7);x.fill();x.stroke();
+    x.fillStyle=col;for(const a of[-.25,0,.25]){x.beginPath();x.arc(a,.06,.055,0,7);x.fill()}
+    x.fillRect(-.5,.22,1,.13);
+  }else{
+    x.beginPath();x.moveTo(-.55,.3);x.quadraticCurveTo(-.5,-.3,.05,-.3);x.quadraticCurveTo(.5,-.3,.55,.3);x.closePath();x.fill();x.stroke();
+    x.fillStyle=col;x.fillRect(-.6,.2,1.2,.14);
+    x.beginPath();x.moveTo(.08,-.26);x.bezierCurveTo(.4,-.75,.85,-.5,.78,-.26);x.bezierCurveTo(.6,-.36,.38,-.3,.08,-.26);x.closePath();x.fill();
+  }
+  x.restore();
+}
+function court(x,c,W,H,col){
+  const fx=W*.2,fy=H*.13,fw=W*.6,fh=H*.74;
+  x.save();rr(x,fx,fy,fw,fh,W*.03);x.fillStyle=red(c)?'#fdeceb':'#edf0f8';x.fill();x.clip();
+  x.strokeStyle=red(c)?'rgba(207,31,46,.10)':'rgba(23,23,31,.09)';x.lineWidth=Math.max(.6,W*.005);
+  for(let i=-H;i<W+H;i+=W*.04){x.beginPath();x.moveTo(i,0);x.lineTo(i+H,H);x.stroke()}
+  x.strokeStyle=GOLD;x.lineWidth=W*.012;x.beginPath();x.moveTo(fx,H/2+H*.03);x.lineTo(fx+fw,H/2-H*.03);x.stroke();
+  x.restore();
+  rr(x,fx,fy,fw,fh,W*.03);x.strokeStyle=col;x.lineWidth=W*.012;x.stroke();
+  rr(x,fx+W*.025,fy+W*.025,fw-W*.05,fh-W*.05,W*.02);x.strokeStyle=GOLD;x.lineWidth=W*.008;x.stroke();
+  for(const rot of[0,1]){
+    x.save();if(rot){x.translate(W,H);x.rotate(Math.PI)}
+    emblem(x,c.r,W*.5,fy+fh*.14,W*.18,col);
+    x.fillStyle=col;x.font=`700 ${W*.25}px ${SERIF}`;x.textAlign='center';x.textBaseline='middle';x.fillText(RK[c.r],W*.5,fy+fh*.35);
+    suit(x,c.s,fx+fw*.84,fy+fh*.08,W*.075);suit(x,c.s,fx+fw*.16,fy+fh*.08,W*.075);
+    x.restore();
+  }
+}
+function drawFace(x,c,W,H,o){
+  const col=red(c)?'#cf1f2e':'#17171f',t=RK[c.r];
+  paper(x,W,H);
   x.fillStyle=col;x.textAlign='center';x.textBaseline='middle';
-  if(W<56){x.font=`700 ${W*.52}px ${SERIF}`;fitText(x,t,W*.5,H*.3,W*.82);suit(x,c.s,W*.5,H*.7,W*.46);return}
-  const idx=(px,py,rot)=>{x.save();x.translate(px,py);if(rot)x.rotate(Math.PI);x.fillStyle=col;x.font=`700 ${W*.155}px ${SERIF}`;fitText(x,t,0,0,W*.17);suit(x,c.s,0,H*.085,W*.1);x.restore()};
-  idx(W*.1,H*.075,0);idx(W*.9,H*.075,0);idx(W*.9,H*.925,1);idx(W*.1,H*.925,1);
-  if(c.r>10){
-    const fx=W*.22,fy=H*.14,fw=W*.56,fh=H*.72;
-    x.fillStyle=red(c)?'#fbe7e3':'#e9ecf5';x.fillRect(fx,fy,fw,fh);
-    x.save();x.beginPath();x.rect(fx,fy,fw,fh);x.clip();x.strokeStyle=red(c)?'rgba(196,31,47,.13)':'rgba(27,27,36,.11)';x.lineWidth=Math.max(.7,W*.006);
-    for(let i=-H;i<W+H;i+=W*.05){x.beginPath();x.moveTo(i,0);x.lineTo(i+H,H);x.stroke()}x.restore();
-    x.strokeStyle=col;x.lineWidth=W*.012;x.strokeRect(fx,fy,fw,fh);
-    x.strokeStyle='#d4a63c';x.lineWidth=W*.009;x.strokeRect(fx+W*.03,fy+W*.03,fw-W*.06,fh-W*.06);
-    x.fillStyle=col;x.font=`700 ${W*.34}px ${SERIF}`;x.fillText(t,W/2,H/2+W*.01);
-    suit(x,c.s,W/2,H*.265,W*.13);suit(x,c.s,W/2,H*.735,W*.13,1);
-  }else if(c.r==1){suit(x,c.s,W/2,H/2,W*.42)}
-  else{const X=[W*.32,W*.5,W*.68],y0=H*.2,y1=H*.8;for(const[cx,tt]of PIPS[c.r])suit(x,c.s,X[cx],y0+(y1-y0)*tt,W*.17,tt>.5)}
+  if(W<56){x.font=`800 ${W*.5}px ${SANS}`;fitText(x,t,W*.5,H*.3,W*.84);suit(x,c.s,W*.5,H*.7,W*.46);return}
+  if(!(o&&o.noIdx)){
+    const idx=(px,py,rot)=>{x.save();x.translate(px,py);if(rot)x.rotate(Math.PI);x.fillStyle=col;x.font=`800 ${W*.16}px ${SANS}`;fitText(x,t,0,0,W*.165);suit(x,c.s,0,H*.088,W*.105);x.restore()};
+    idx(W*.1,H*.072,0);idx(W*.9,H*.072,0);idx(W*.9,H*.928,1);idx(W*.1,H*.928,1);
+  }
+  if(c.r>10)court(x,c,W,H,col);
+  else if(c.r==1){
+    suit(x,c.s,W/2,H/2,W*(c.s==3?.48:.4));
+    if(c.s==3){x.save();x.strokeStyle=col;x.lineWidth=W*.008;x.beginPath();x.arc(W/2,H/2,W*.35,0,Math.PI*2);x.stroke();x.fillStyle=col;x.font=`700 ${W*.07}px ${SANS}`;x.fillText('牛 一 把',W/2,H/2+W*.43);x.restore()}
+  }
+  else{const X=[W*.31,W*.5,W*.69],y0=H*.2,y1=H*.8;for(const[cx,tt]of PIPS[c.r])suit(x,c.s,X[cx],y0+(y1-y0)*tt,W*.18,tt>.5)}
 }
 function drawBack(x,W,H){
-  rr(x,0,0,W,H,W*.07);x.fillStyle='#fffdf6';x.fill();
-  const i=W*.05;rr(x,i,i,W-2*i,H-2*i,W*.045);x.fillStyle='#9b1b2a';x.fill();
-  x.save();x.clip();x.strokeStyle='rgba(255,214,140,.26)';x.lineWidth=Math.max(.6,W*.006);
-  for(let k=-H;k<W+H;k+=W*.075){x.beginPath();x.moveTo(k,0);x.lineTo(k+H,H);x.moveTo(k,H);x.lineTo(k+H,0);x.stroke()}
+  paper(x,W,H);
+  const i=W*.055;rr(x,i,i,W-2*i,H-2*i,W*.045);
+  const g=x.createRadialGradient(W/2,H/2,W*.05,W/2,H/2,H*.7);g.addColorStop(0,'#b3243a');g.addColorStop(1,'#6a0d1b');x.fillStyle=g;x.fill();
+  x.save();x.clip();x.strokeStyle='rgba(255,214,140,.24)';x.lineWidth=Math.max(.5,W*.005);
+  const r=W*.1,dy=r*.866;
+  for(let row=0,yy=-r;yy<H+r;row++,yy+=dy)for(let xx=-r+(row%2?r/2:0);xx<W+r;xx+=r){x.beginPath();x.arc(xx,yy,r*.58,0,Math.PI*2);x.stroke()}
   x.restore();
-  x.lineWidth=Math.max(1,W*.012);x.strokeStyle='#f0c45a';rr(x,i*1.9,i*1.9,W-3.8*i,H-3.8*i,W*.03);x.stroke();
-  x.beginPath();x.arc(W/2,H/2,W*.2,0,Math.PI*2);x.fillStyle='#74101d';x.fill();x.stroke();
-  x.fillStyle='#f0c45a';x.font=`700 ${W*.22}px "ZCOOL KuaiLe","Noto Sans SC",sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText('牛',W/2,H/2+W*.01);
+  x.strokeStyle='#e9bd5a';x.lineWidth=Math.max(1,W*.012);rr(x,i*1.8,i*1.8,W-3.6*i,H-3.6*i,W*.03);x.stroke();
+  x.lineWidth=Math.max(.5,W*.005);rr(x,i*2.35,i*2.35,W-4.7*i,H-4.7*i,W*.025);x.stroke();
+  x.fillStyle='#e9bd5a';
+  for(const[a,b]of[[i*3,i*3],[W-i*3,i*3],[i*3,H-i*3],[W-i*3,H-i*3]]){x.save();x.translate(a,b);x.rotate(Math.PI/4);x.fillRect(-W*.02,-W*.02,W*.04,W*.04);x.restore()}
+  const R=W*.23;x.save();x.translate(W/2,H/2);
+  for(let k=0;k<12;k++){x.rotate(Math.PI/6);x.beginPath();x.ellipse(0,-R*.98,R*.13,R*.28,0,0,Math.PI*2);x.fill()}
+  x.beginPath();x.arc(0,0,R*.82,0,Math.PI*2);x.fillStyle='#560814';x.fill();x.lineWidth=Math.max(1,W*.012);x.strokeStyle='#e9bd5a';x.stroke();
+  x.beginPath();x.arc(0,0,R*.68,0,Math.PI*2);x.lineWidth=Math.max(.5,W*.005);x.stroke();
+  x.fillStyle='#f3cf73';x.font=`700 ${R*.95}px "STKaiti","KaiTi","Kaiti SC","Songti SC",serif`;x.textAlign='center';x.textBaseline='middle';x.fillText('牛',0,R*.04);
+  x.restore();
 }
 let IMG={};
 function img(c,w){
@@ -364,7 +407,7 @@ function deal(){
 function openN(n){
   const me=P[0];for(let i=0;i<n;i++)me.known[i]=true;
   if(n){cfg.last=n;store.set('nyb-cfg',cfg)}
-  if(NET.on)NET.chose=true;else{S.phase='squeeze';S.msg='点扣着的牌眯：掀角是眯角，掀边是眯边'}
+  if(NET.on){NET.chose=true;netShow()}else{S.phase='squeeze';S.msg='点扣着的牌眯：掀角是眯角，掀边是眯边'}
   render();
   openSq(nextHidden());
 }
@@ -387,15 +430,17 @@ function tags(p,i){
   if(p.ai&&S.phase=='open'&&!NET.on)return '<span class="tg dim">开牌中…</span>';
   return '';
 }
+let TIE={},FLIP={r:-1};
 function resLine(p,i,delay){
   const e=p.res;
   if(!e)return S.phase=='squeeze'&&p.ai?'<span class="dim">眯牌中…</span>':'';
-  return `<b class="res t${tier(e.lv)}" style="--d:${delay}ms">${lvName(e.lv)} ×${mult(e.lv)}</b>`+(p.delta!=null?`<span class="dl ${p.delta>=0?'up':'dn'}" style="--d:${delay+150}ms">${p.delta>=0?'+':''}${p.delta}</span>`:'');
+  return `<b class="res t${tier(e.lv)}" style="--d:${delay}ms">${lvName(e.lv)} ×${mult(e.lv)}</b>`+(p.rank&&TIE[e.lv]>1?`<span class="tie">大牌 ${cname(e.hi)}</span>`:'')+(p.delta!=null?`<span class="dl ${p.delta>=0?'up':'dn'}" style="--d:${delay+150}ms">${p.delta>=0?'+':''}${p.delta}</span>`:'');
 }
 function seat(p,i){
-  const e=p.res,show=!!e,ord=show?order(e):[0,1,2,3,4],base=(i-1)*260;
-  const cs=ord.map((ci,k)=>{const c=show?p.cards[ci]:null,cl=['mc'];if(S.anim)cl.push('deal');if(show)cl.push('flip');if(show&&e.group&&k==3)cl.push('gap');
-    return `<img class="${cl.join(' ')}" style="--d:${S.anim?(k*P.length+i)*45:base+k*40}ms" src="${img(show?c:'back',30)}" alt="${show?SN[c.s]+RK[c.r]:'暗牌'}">`}).join('');
+  const e=p.res,show=!!e,ord=show?order(e):[0,1,2,3,4],base=NET.on?0:(i-1)*260;
+  const seen=FLIP[p.id||i]||(FLIP[p.id||i]=new Set());
+  const cs=ord.map((ci,k)=>{const v=NET.on?!!(p.cards&&p.cards[ci]):show,c=v?p.cards[ci]:null,cl=['mc'];if(S.anim)cl.push('deal');if(v&&!seen.has(c.id)){cl.push('flip');seen.add(c.id)}if(show&&e.group&&k==3)cl.push('gap');
+    return `<img class="${cl.join(' ')}" style="--d:${S.anim?(k*P.length+i)*45:base+k*40}ms" src="${img(v?c:'back',30)}" alt="${v?SN[c.s]+RK[c.r]:'暗牌'}">`}).join('');
   const win=show&&p.delta>0;
   return `<div class="seat${p.rank==1?' bk':''}${win?' win':''}"><div class="sh"><span class="av" style="background:${p.color}">${esc(p.name[0]||'?')}</span><b>${esc(p.name)}</b><span class="sc">${p.score}</span></div><div class="tgs">${tags(p,i)}</div><div class="row">${cs}</div><div class="rl">${resLine(p,i,base+300)}</div></div>`;
 }
@@ -429,7 +474,7 @@ function acts(){
     case'nwait':return netCanDeal()?'<button class="gold big" data-a="deal">发牌</button>':'';
     case'nrev':return netCanSkip()?'<button class="ghost" data-a="skip">不等了，直接开</button>':'';
     case'nload':case'nerr':return '';
-    case'open':return[1,2,3,4].map(v=>`<button class="${v==cfg.last?'gold':'ghost'}" data-a="open" data-v="${v}">开 ${v} 张</button>`).join('')+'<button class="ghost" data-a="open" data-v="0">一张不开，全眯</button>';
+    case'open':return[1,2,3,4].map(v=>`<button class="${v==cfg.last?'gold':'ghost'}" data-a="open" data-v="${v}">开 ${v} 张</button>`).join('')+'<button class="ghost" data-a="open" data-v="0">一张不开，全眯</button><button class="ghost" data-a="open" data-v="5">一张不眯，全开</button>';
     case'squeeze':return P[0].known.every(Boolean)?`<button class="gold big" data-a="show">${NET.on?'亮牌':'开牌比大小'}</button>`:'<button class="gold" data-a="sq">眯牌</button><button class="ghost" data-a="all">全部翻开</button>';
     case'show':return '<button class="gold big" data-a="deal">下一局</button>';
     default:return '<button class="gold big" data-a="deal">开始发牌</button>';
@@ -438,6 +483,8 @@ function acts(){
 function render(){
   if(NET.on)netSync();
   const me=P[0];
+  if(FLIP.r!==S.round)FLIP={r:S.round};
+  TIE={};P.forEach(p=>{if(p.res&&p.rank)TIE[p.res.lv]=(TIE[p.res.lv]||0)+1});
   $('#round').textContent=`第 ${Math.max(1,S.round)} 局`;
   $('#mode').innerHTML=NET.on?`房间<span class="chipcode">${esc(NET.code)}</span>`:'南方牛牛 · 通比';
   $('#netBtn').textContent=NET.on?'房间':'和朋友联机';
@@ -457,7 +504,7 @@ function render(){
 const cv=$('#cv');
 const SQ={i:-1,W:200,H:280,Mg:30,dpr:1,drag:null,A:null,v:null,revealed:false,anim:0,raf:0};
 function sizeSq(){
-  let W=Math.min(innerWidth*.66,(innerHeight-(P[0].known.filter(k=>!k).length>1?400:360))/1.72,300);W=Math.max(W,150);
+  let W=Math.min(innerWidth*.72,(innerHeight-(P[0].known.filter(k=>!k).length>1?380:340))/1.72,340);W=Math.max(W,150);
   SQ.W=W;SQ.H=W*1.4;SQ.Mg=W*.16;SQ.dpr=devicePixelRatio||1;
   const cw=W+2*SQ.Mg,ch=SQ.H+2*SQ.Mg;cv.style.width=cw+'px';cv.style.height=ch+'px';cv.width=Math.round(cw*SQ.dpr);cv.height=Math.round(ch*SQ.dpr);
 }
@@ -490,10 +537,10 @@ function drawSq(){
     x.save();path(x,flap);x.clip();
     x.transform(1-2*n[0]*n[0],-2*n[0]*n[1],-2*n[0]*n[1],1-2*n[1]*n[1],k*n[0],k*n[1]);
     x.transform(-1,0,0,1,W,0);
-    drawFace(x,c,W,H);x.restore();
-    x.save();path(x,flap);x.clip();const d=Math.min(W*.25,f.d);
+    drawFace(x,c,W,H,{noIdx:cfg.cover});x.restore();
+    x.save();path(x,flap);x.clip();const d=Math.min(W*.3,f.d);
     const g=x.createLinearGradient(f.m[0],f.m[1],f.m[0]+n[0]*d,f.m[1]+n[1]*d);
-    g.addColorStop(0,'rgba(60,40,20,.28)');g.addColorStop(.3,'rgba(255,255,255,.14)');g.addColorStop(1,'rgba(255,255,255,0)');
+    g.addColorStop(0,'rgba(40,25,10,.32)');g.addColorStop(.12,'rgba(255,255,255,.38)');g.addColorStop(.4,'rgba(255,255,255,.08)');g.addColorStop(1,'rgba(0,0,0,.06)');
     x.fillStyle=g;x.fillRect(-W,-H,3*W,3*H);x.restore();
     x.save();path(x,flap);x.strokeStyle='rgba(120,100,70,.5)';x.lineWidth=1;x.stroke();x.restore();
   }
@@ -509,7 +556,8 @@ cv.addEventListener('pointerdown',e=>{
   if(cx!==null&&cy!==null){mode='corner';A=[cx,cy];dir=[cx?-1:1,cy?-1:1]}
   else{const s=[[gx,'l'],[W-gx,'r'],[gy,'t'],[H-gy,'b']].sort((a,b)=>a[0]-b[0])[0][1];mode='edge';
     ({l:()=>{A=[0,gy];dir=[1,0]},r:()=>{A=[W,gy];dir=[-1,0]},t:()=>{A=[gx,0];dir=[0,1]},b:()=>{A=[gx,H];dir=[0,-1]}})[s]()}
-  SQ.drag={g:p,mode,dir};SQ.A=A;SQ.v=null;
+  SQ.drag={g:p,mode,dir};SQ.A=A;SQ.v=null;SQ.tv=null;SQ.buzz=false;
+  cancelAnimationFrame(SQ.loop);SQ.loop=requestAnimationFrame(follow);
   try{cv.setPointerCapture(e.pointerId)}catch(_){}
   const ml=$('#sqmode');ml.textContent=mode=='corner'?'眯角 · 看角上的点数':(dir[0]?'眯长边 · 数边上的花点':'眯短边 · 看顶上一排');ml.classList.add('on');
   e.preventDefault();redraw();
@@ -518,22 +566,28 @@ cv.addEventListener('pointermove',e=>{
   const D=SQ.drag;if(!D)return;
   const p=pt(e),dx=(p[0]-D.g[0])*cfg.speed,dy=(p[1]-D.g[1])*cfg.speed;let v;
   if(D.mode=='corner')v=[Math.max(0,dx*D.dir[0])*D.dir[0],Math.max(0,dy*D.dir[1])*D.dir[1]];
-  else{const s=Math.max(0,dx*D.dir[0]+dy*D.dir[1]);v=[D.dir[0]*s,D.dir[1]*s]}
+  else{const s=Math.max(0,dx*D.dir[0]+dy*D.dir[1]),pp=[-D.dir[1],D.dir[0]],t=clamp((dx*pp[0]+dy*pp[1])*.5,-s*.35,s*.35);v=[D.dir[0]*s+pp[0]*t,D.dir[1]*s+pp[1]*t]}
   const L=Math.hypot(v[0],v[1]);
   if(L>0){const ext=extent(SQ.A,[v[0]/L,v[1]/L]);if(L/2>ext*1.02){const k=ext*2.04/L;v=[v[0]*k,v[1]*k]}}
-  SQ.v=v;redraw();
+  SQ.tv=v;
 });
+function follow(){
+  if(!SQ.drag){SQ.loop=0;return}
+  const t=SQ.tv||[0,0],v=SQ.v||[0,0];SQ.v=[v[0]+(t[0]-v[0])*.32,v[1]+(t[1]-v[1])*.32];
+  const f=fold();if(f){const over=f.d/extent(SQ.A,f.n)>=.5;if(over&&!SQ.buzz){try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}SQ.buzz=over}
+  drawSq();SQ.loop=requestAnimationFrame(follow);
+}
 function tween(k,ms,done){const v0=SQ.v.slice(),t0=performance.now();SQ.anim=1;const step=t=>{const p=Math.min(1,(t-t0)/ms),s=1+(k-1)*(1-(1-p)**3);SQ.v=[v0[0]*s,v0[1]*s];drawSq();if(p<1)requestAnimationFrame(step);else{SQ.anim=0;done()}};requestAnimationFrame(step)}
 function release(){
   if(!SQ.drag)return;SQ.drag=null;$('#sqmode').classList.remove('on');
   const f=fold();if(!f){drawSq();return}
   const ext=extent(SQ.A,f.n);
-  if(f.d/ext>=.5)tween(ext*1.06/f.d,200,reveal);else tween(0,200,()=>{SQ.v=null;drawSq()});
+  if(f.d/ext>=.5)tween(ext*1.06/f.d,220,reveal);else tween(0,280,()=>{SQ.v=null;drawSq()});
 }
 cv.addEventListener('pointerup',release);cv.addEventListener('pointercancel',release);
 function reveal(){
   if(SQ.revealed)return;
-  SQ.revealed=true;SQ.v=null;P[0].known[SQ.i]=true;
+  SQ.revealed=true;SQ.v=null;P[0].known[SQ.i]=true;netShow();
   try{navigator.vibrate&&navigator.vibrate(25)}catch(_){}
   cv.classList.remove('pop');void cv.offsetWidth;cv.classList.add('pop');
   drawSq();$('#sqt').innerHTML=`这张是 ${cname(P[0].cards[SQ.i])}`;
@@ -546,8 +600,9 @@ function sqInfo(){
   if(!SQ.revealed)$('#sqt').textContent=`眯第 ${SQ.i+1} 张`;
   $('#sqflip').hidden=SQ.revealed;
   $('#sqnext').hidden=!(SQ.revealed&&nx>=0);
-  $('#sqshow').hidden=!(SQ.revealed&&nx<0);$('#sqshow').textContent=NET.on?'亮牌':'开牌比大小';
+  $('#sqshow').hidden=!(SQ.revealed&&nx<0);$('#sqshow').textContent=NET.on?'回牌桌看结果':'开牌比大小';
   $('#sqx').textContent=SQ.revealed?'回牌桌':'先放着';
+  $('#sqcv').textContent=cfg.cover?'角上数字：挡住':'角上数字：不挡';$('#sqcv').hidden=SQ.revealed;
 }
 function openSq(i){
   if(i<0)return;
@@ -557,12 +612,13 @@ function openSq(i){
 function closeSq(){$('#sq').hidden=true;SQ.drag=null}
 $('#sqx').onclick=()=>{closeSq();render()};
 $('#sqflip').onclick=reveal;
+$('#sqcv').onclick=()=>{cfg.cover=!cfg.cover;store.set('nyb-cfg',cfg);sqInfo();drawSq()};
 $('#sqnext').onclick=()=>openSq(nextHidden());
 $('#sqshow').onclick=finish;
 addEventListener('resize',()=>{if(!$('#sq').hidden){sizeSq();drawSq()}});
 
 /* ---------- 规则与设置 ---------- */
-const SET=[['players','人数',[[2,'2 人'],[3,'3 人'],[4,'4 人'],[5,'5 人'],[6,'6 人']]],['scheme','倍率',[['classic','经典'],['double','牛几几倍']]],['special','特殊牌型',[[true,'开'],[false,'关']]],['hint','牛几提示',[[true,'开'],[false,'关']]],['speed','眯牌手感',[[.55,'慢慢眯'],[1,'跟手']]]];
+const SET=[['players','人数',[[2,'2 人'],[3,'3 人'],[4,'4 人'],[5,'5 人'],[6,'6 人']]],['scheme','倍率',[['classic','经典（牛牛 5 倍）'],['double','牛几几倍']]],['special','特殊牌型',[[true,'开'],[false,'关']]],['hint','牛几提示',[[true,'开'],[false,'关']]],['speed','眯牌手感',[[.55,'慢慢眯'],[.8,'适中'],[1,'跟手']]],['cover','眯牌时挡住角上数字',[[true,'挡住'],[false,'不挡']]]];
 function renderSet(){
   $('#setList').innerHTML=SET.map(([k,l,opts],a)=>`<div><label>${l}</label><div class="seg" data-a="${a}">${opts.map(([v,t],j)=>`<button data-j="${j}" aria-pressed="${cfg[k]===v}">${t}</button>`).join('')}</div></div>`).join('');
   const lvs=cfg.special?[14,13,12,11,10,9,8,7,6,5,4,3,2,1,0]:[10,9,8,7,6,5,4,3,2,1,0],mx=MULT[cfg.scheme][cfg.special?14:10];
@@ -584,7 +640,7 @@ addEventListener('keydown',e=>{if(e.key=='Escape'){const open=[...document.query
 
 $('#acts').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;const v=+b.dataset.v;
-  ({open:()=>openN(v),sq:()=>openSq(nextHidden()),all:()=>{P[0].known.fill(true);render()},show:finish,deal:()=>NET.on?netDeal():deal(),skip:netSkip})[b.dataset.a]?.();
+  ({open:()=>openN(v),sq:()=>openSq(nextHidden()),all:()=>{P[0].known.fill(true);netShow();render()},show:finish,deal:()=>NET.on?netDeal():deal(),skip:netSkip})[b.dataset.a]?.();
 };
 $('#mycards').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;
@@ -657,6 +713,8 @@ function netState(){
     NET.hand=validIds(st.hand)?st.hand.map(idCard):null;
     const me=(st.players||[]).find(p=>p.id==st.you);
     if(me&&me.revealed)NET.known.fill(true);
+    else if(me&&Array.isArray(me.shown))me.shown.forEach((v,i)=>{if(v===true&&i<5)NET.known[i]=true});
+    if(NET.known.some(Boolean))NET.chose=true;
   }else if(!NET.hand&&validIds(st.hand))NET.hand=st.hand.map(idCard);
   render();
   if(!$('#net').hidden)netPanel();
@@ -677,6 +735,7 @@ const srvNow=()=>Date.now()+(NET.off||0);
 function netCanDeal(){const st=NET.st;if(!st)return false;const on=st.players.filter(p=>p.online).length;return on>=2&&(st.phase!='play'||srvNow()-st.dealtAt>120000)}
 function netCanSkip(){const st=NET.st;return st&&st.phase=='play'&&srvNow()-st.dealtAt>40000}
 const netDeal=()=>act('deal');
+function netShow(){if(!NET.on||!NET.hand)return;api('act',{action:'open',idx:NET.known.map((k,i)=>k?i:-1).filter(i=>i>=0)}).catch(e=>{S.msg=e.message;render()})}
 const netSkip=()=>act('skip');
 function netReveal(){closeSq();if(!NET.hand)return;NET.known.fill(true);render();act('reveal')}
 function netSync(){
@@ -689,11 +748,13 @@ function netSync(){
     const mine=q.id==st.you;
     const p={id:q.id,ai:!mine,name:mine?'我':String(q.name||'玩家'),color:mine?'#c8902a':colorOf(q.id),score:num(q.score)};
     if(mine){p.cards=q.seated&&NET.hand?NET.hand:[];p.known=NET.known}
-    else p.cards=validIds(q.cards)?q.cards.map(idCard):null;
-    p.res=p.cards&&p.cards.length==5&&(!mine||show&&q.revealed)?evalHand(p.cards):null;
+    else p.cards=Array.isArray(q.cards)&&q.cards.length==5?q.cards.map(v=>Number.isInteger(v)&&v>=4&&v<=55?idCard(v):null):null;
+    const full=p.cards&&p.cards.length==5&&p.cards.every(Boolean);
+    p.res=full&&(!mine||show&&q.revealed)?evalHand(p.cards):null;
+    const nOpen=!mine&&p.cards?p.cards.filter(Boolean).length:0;
     p.delta=show&&q.seated&&q.revealed?num(q.delta):null;
     p.rank=show&&q.rank||null;
-    p.status=mine&&q.seated?'':!q.seated?(st.round?'下局再上':'等开局'):q.skipped?'没亮牌，不算':q.revealed?'':'眯牌中…';
+    p.status=mine&&q.seated?'':!q.seated?(st.round?'下局再上':'等开局'):q.skipped?'没亮牌，不算':q.revealed?'':nOpen?`已开 ${nOpen} 张，眯牌中…`:'眯牌中…';
     if(!mine&&!q.online&&!show)p.status=(p.status?p.status+' · ':'')+'离线';
     return p;
   });

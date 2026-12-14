@@ -11,7 +11,7 @@ const INDEX = fs.readFileSync([path.join(__dirname, 'index.html'), path.join(__d
 const MAX_ROOMS = 2000, MAX_SEATS = 10, SKIP_AFTER = 40000, STUCK_AFTER = 120000, ROOM_TTL = 6 * 3600e3;
 
 /* ---------- 牌型规则（和页面里的一致） ---------- */
-const MULT = { classic: [1,1,1,1,1,1,1,2,2,2,3,4,5,6,8], double: [1,1,2,3,4,5,6,7,8,9,10,11,12,13,15] };
+const MULT = { classic: [1,1,1,1,1,1,1,2,3,4,5,5,6,8,10], double: [1,1,2,3,4,5,6,7,8,9,10,11,12,13,15] };
 const card = id => ({ r: id >> 2, s: id & 3, id });
 const val = c => Math.min(c.r, 10);
 const cmpC = (a, b) => a.r - b.r || a.s - b.s;
@@ -55,7 +55,8 @@ function view(r, p) {
     players: [...r.players.values()].filter(q => q.in).map(q => ({
       id: q.id, name: q.name, score: q.score, online: q.conns.size > 0, seated: q.seated,
       revealed: q.revealed, skipped: q.skipped,
-      cards: q.seated && q.revealed ? q.hand : null,
+      shown: q.seated ? q.shown : null,
+      cards: q.seated && q.hand ? (q.revealed ? q.hand : q.hand.map((c, i) => q.shown[i] ? c : null)) : null,
       delta: show && q.seated ? q.delta : null, rank: show && q.seated ? q.rank : null,
     })),
   };
@@ -94,13 +95,19 @@ const actions = {
     const ru = body.rules || {};
     r.rules = { scheme: MULT[ru.scheme] ? ru.scheme : 'classic', special: ru.special !== false };
     const deck = shuffled();
-    for (const q of r.players.values()) Object.assign(q, { seated: false, hand: null, revealed: false, skipped: false, delta: null, rank: null });
+    for (const q of r.players.values()) Object.assign(q, { seated: false, hand: null, shown: [false, false, false, false, false], revealed: false, skipped: false, delta: null, rank: null });
     for (const q of seats) Object.assign(q, { seated: true, hand: deck.splice(0, 5) });
     r.round++; r.phase = 'play'; r.dealtAt = Date.now();
   },
+  // 每开一张就告诉服务器，其他人马上能看到；五张都开了就算亮牌
+  open(r, p, body) {
+    if (r.phase !== 'play' || !p.seated || p.skipped) throw '现在不能开牌';
+    for (const i of Array.isArray(body.idx) ? body.idx : []) if (Number.isInteger(i) && i >= 0 && i < 5) p.shown[i] = true;
+    if (p.shown.every(Boolean)) { p.revealed = true; checkDone(r); }
+  },
   reveal(r, p) {
     if (r.phase !== 'play' || !p.seated || p.skipped) throw '现在不能亮牌';
-    p.revealed = true; checkDone(r);
+    p.shown = [true, true, true, true, true]; p.revealed = true; checkDone(r);
   },
   skip(r) {
     if (r.phase !== 'play') return;
@@ -119,7 +126,7 @@ function joinRoom(r, token, name) {
   let p = r.players.get(id);
   if (!p) {
     if ([...r.players.values()].filter(q => q.in).length >= MAX_SEATS) throw '房间满了（最多 10 人）';
-    p = { id, score: 0, conns: new Set(), seated: false, hand: null, revealed: false, skipped: false, delta: null, rank: null };
+    p = { id, score: 0, conns: new Set(), seated: false, hand: null, shown: [false, false, false, false, false], revealed: false, skipped: false, delta: null, rank: null };
     r.players.set(id, p);
   }
   p.in = true; p.name = cleanName(name);
