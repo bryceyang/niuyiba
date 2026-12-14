@@ -10,6 +10,19 @@ const PORT = Number(process.env.PORT) || 3000;
 const INDEX = fs.readFileSync([path.join(__dirname, 'index.html'), path.join(__dirname, 'public', 'index.html')].find(f => fs.existsSync(f)));
 const MAX_ROOMS = 2000, MAX_SEATS = 10, TURN_MS = 30000, STUCK_AFTER = 45000, ROOM_TTL = 6 * 3600e3, MAX_HIST = 200;
 
+// 标题「牛一把」的书法字体：启动时从 Google Fonts 取一次（只含这三个字），之后由本服务器提供，
+// 这样玩家的浏览器不用直接连 Google。取不到也没关系，页面会用系统字体。
+let TITLE_FONT = null;
+(async () => {
+  try {
+    const ua = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36' };
+    const css = await (await fetch('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&text=' + encodeURIComponent('牛一把'), { headers: ua })).text();
+    const u = (css.match(/url\((https:[^)]+)\)/) || [])[1];
+    if (u) TITLE_FONT = Buffer.from(await (await fetch(u, { headers: ua })).arrayBuffer());
+    console.log('标题字体', TITLE_FONT ? TITLE_FONT.length + ' 字节' : '没取到');
+  } catch (e) { console.log('标题字体没取到：', e.message); }
+})();
+
 /* ---------- 牌型规则（和页面里的一致） ---------- */
 const MULT = { classic: [1,1,1,1,1,1,1,2,3,4,5,5,6,8,10], double: [1,1,2,3,4,5,6,7,8,9,10,11,12,13,15] };
 const card = id => ({ r: id >> 2, s: id & 3, id });
@@ -172,6 +185,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
       return res.end(INDEX);
+    }
+    if (req.method === 'GET' && url.pathname === '/title.woff2') {
+      if (!TITLE_FONT) { res.writeHead(404); return res.end(); }
+      res.writeHead(200, { 'Content-Type': 'font/woff2', 'Cache-Control': 'public, max-age=604800' });
+      return res.end(TITLE_FONT);
     }
     if (req.method === 'GET' && url.pathname === '/api/events') {
       const r = rooms.get(url.searchParams.get('code') || ''), t = url.searchParams.get('token');

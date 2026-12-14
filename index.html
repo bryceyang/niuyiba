@@ -26,14 +26,15 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 <style>
 .app{max-width:620px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 .top{display:flex;align-items:center;gap:10px;padding:2px 0 10px}
-.top h1{margin:0;font:400 38px/1.05 "ZCOOL KuaiLe","Noto Sans SC",sans-serif;color:var(--gold);text-shadow:0 3px 0 #5a0b12}
+@font-face{font-family:NybTitle;src:url(/title.woff2) format('woff2');font-display:swap}
+.top h1{margin:0;font:400 46px/1 NybTitle,"STXingkai","华文行楷","STKaiti","KaiTi",serif;letter-spacing:.04em;background:linear-gradient(#fff3c4,#f0c45a 45%,#c98a1b);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #5a0b12) drop-shadow(0 0 10px rgba(240,196,90,.25))}
 .top small{display:block;font-size:13px;color:var(--dim)}
 .top .sp{flex:1}
 .top button{min-height:40px;padding:0 14px;font-size:14px}
-@media(max-width:460px){.top{flex-wrap:wrap;gap:6px}.top>div:first-child{flex-basis:100%;display:flex;align-items:baseline;gap:10px}.top .sp{display:none}.top h1{font-size:30px}.top button{min-height:38px;padding:0 12px}}
+@media(max-width:460px){.top{flex-wrap:wrap;gap:6px}.top>div:first-child{flex-basis:100%;display:flex;align-items:baseline;gap:10px}.top .sp{display:none}.top h1{font-size:38px}.top button{min-height:38px;padding:0 12px}}
 </style>
 <header class="top">
-  <div><h1>牛一把</h1><small><span id="mode">南方牛牛 · 通比</span> · <span id="round">第 1 局</span></small></div>
+  <div><h1>牛一把</h1><small><span id="mode">牛牛 · 通比</span> · <span id="round">第 1 局</span></small></div>
   <span class="sp"></span>
   <button class="gold" id="netBtn" data-open="net">和朋友联机</button>
   <button class="ghost" data-open="hist">记录</button>
@@ -134,21 +135,22 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .sqtip{margin:0 0 8px;max-width:440px;text-align:center;font-size:14px;color:var(--dim)}
 .sqtip b{color:var(--cream)}
 #sqhint{width:100%;max-width:440px}
-.sqb{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.sqb{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:8px 0 2px;min-height:44px}
 @keyframes cvpop{40%{transform:scale(1.05)}}
 #cv.pop{animation:cvpop .35s ease-out}
 </style>
 <div id="sq" class="ov" hidden role="dialog" aria-label="眯牌">
-  <div class="sqtop"><span><span id="sqt">眯牌</span> <span id="sqclock" class="clock" style="margin:0 0 0 6px;font-size:14px" hidden></span></span><span><button id="sqcv" class="ghost" style="min-height:36px;font-size:13px;margin-right:6px"></button><button id="sqx" class="ghost">先放着</button></span></div>
+  <div class="sqtop"><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span id="sqt" style="white-space:nowrap">眯牌</span><span id="sqclock" class="clock" style="margin:0;font-size:14px;white-space:nowrap" hidden></span></span><button id="sqx" class="ghost" style="flex:none">先放着</button></div>
   <div id="sqmine"></div>
-  <div class="stage"><span id="sqmode"></span><canvas id="cv" aria-label="拖动牌角或牌边来眯牌"></canvas></div>
-  <p class="sqtip">牌扣在桌上，手指挡着角上的数字。掀<b>四个角</b>是眯角，掀<b>四条边</b>是眯边，慢慢数花点；掀过一半松手就翻开。</p>
-  <div id="sqhint"></div>
   <div class="sqb">
-    <button id="sqflip" class="ghost">直接翻开</button>
+    <button id="sqflip" class="gold">直接翻开</button>
+    <button id="sqcv" class="ghost" style="font-size:14px"></button>
     <button id="sqnext" class="gold" hidden>眯下一张</button>
-    <button id="sqshow" class="gold big" hidden>开牌比大小</button>
+    <button id="sqshow" class="gold" hidden>开牌比大小</button>
   </div>
+  <div class="stage"><span id="sqmode"></span><canvas id="cv" aria-label="拖动牌角或牌边来眯牌"></canvas></div>
+  <p class="sqtip">牌扣在桌上，手指挡着角上的数字。掀<b>四个角</b>是眯角，掀<b>四条边</b>是眯边，慢慢数花点；掀开四分之一左右就整张翻开。</p>
+  <div id="sqhint"></div>
 </div>
 
 <style>
@@ -390,24 +392,46 @@ function drawFace(x,c,W,H,o){
   }
   else{const X=[W*.31,W*.5,W*.69],y0=H*.2,y1=H*.8;for(const[cx,tt]of PIPS[c.r])suit(x,c.s,X[cx],y0+(y1-y0)*tt,W*.18,tt>.5)}
 }
+function bull(x,cx,cy,s,fg,bg){
+  x.save();x.translate(cx,cy);x.scale(s,s);x.fillStyle=fg;
+  for(const k of[-1,1]){
+    x.beginPath();x.moveTo(.16*k,-.2);x.bezierCurveTo(.42*k,-.22,.6*k,-.36,.62*k,-.62);x.bezierCurveTo(.5*k,-.44,.36*k,-.34,.12*k,-.33);x.closePath();x.fill();
+    x.save();x.translate(.33*k,-.1);x.rotate(-.45*k);x.beginPath();x.ellipse(0,0,.15,.065,0,0,Math.PI*2);x.fill();x.restore();
+  }
+  x.beginPath();x.moveTo(-.24,-.3);x.quadraticCurveTo(0,-.38,.24,-.3);x.quadraticCurveTo(.27,.04,.18,.27);x.quadraticCurveTo(0,.43,-.18,.27);x.quadraticCurveTo(-.27,.04,-.24,-.3);x.closePath();x.fill();
+  x.fillStyle=bg;
+  x.beginPath();x.ellipse(0,.27,.155,.095,0,0,Math.PI*2);x.fill();
+  x.fillStyle=fg;for(const k of[-1,1]){x.beginPath();x.ellipse(.065*k,.27,.03,.04,0,0,Math.PI*2);x.fill()}
+  x.fillStyle=bg;for(const k of[-1,1]){x.beginPath();x.ellipse(.1*k,-.06,.035,.05,.3*k,0,Math.PI*2);x.fill()}
+  x.beginPath();x.moveTo(0,-.27);x.lineTo(.05,-.19);x.lineTo(0,-.11);x.lineTo(-.05,-.19);x.closePath();x.fill();
+  x.restore();
+}
 function drawBack(x,W,H){
+  const G='#e6b95a',Gs='rgba(238,196,104,';
   paper(x,W,H);
-  const i=W*.055;rr(x,i,i,W-2*i,H-2*i,W*.045);
-  const g=x.createRadialGradient(W/2,H/2,W*.05,W/2,H/2,H*.7);g.addColorStop(0,'#b3243a');g.addColorStop(1,'#6a0d1b');x.fillStyle=g;x.fill();
-  x.save();x.clip();x.strokeStyle='rgba(255,214,140,.24)';x.lineWidth=Math.max(.5,W*.005);
-  const r=W*.1,dy=r*.866;
-  for(let row=0,yy=-r;yy<H+r;row++,yy+=dy)for(let xx=-r+(row%2?r/2:0);xx<W+r;xx+=r){x.beginPath();x.arc(xx,yy,r*.58,0,Math.PI*2);x.stroke()}
+  const i=W*.05;rr(x,i,i,W-2*i,H-2*i,W*.045);
+  const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,'#7d0f1f');g.addColorStop(.5,'#a8182c');g.addColorStop(1,'#6a0b19');x.fillStyle=g;x.fill();
+  x.save();x.clip();
+  const sp=W*.075;x.lineWidth=Math.max(.5,W*.004);x.strokeStyle=Gs+'.2)';
+  for(let k=-H;k<W+H;k+=sp){x.beginPath();x.moveTo(k,0);x.lineTo(k+H,H);x.moveTo(k,H);x.lineTo(k+H,0);x.stroke()}
+  if(W>=56){x.fillStyle=Gs+'.45)';for(let a=-H;a<W+H;a+=sp)for(let yy=0;yy<H;yy+=sp){const xx=a+yy;if(xx>-2&&xx<W+2){x.beginPath();x.arc(xx,yy,W*.007,0,Math.PI*2);x.fill()}}}
+  const rg=x.createRadialGradient(W/2,H/2,W*.05,W/2,H/2,W*.55);rg.addColorStop(0,'rgba(255,210,120,.22)');rg.addColorStop(1,'rgba(255,210,120,0)');x.fillStyle=rg;x.fillRect(0,0,W,H);
   x.restore();
-  x.strokeStyle='#e9bd5a';x.lineWidth=Math.max(1,W*.012);rr(x,i*1.8,i*1.8,W-3.6*i,H-3.6*i,W*.03);x.stroke();
-  x.lineWidth=Math.max(.5,W*.005);rr(x,i*2.35,i*2.35,W-4.7*i,H-4.7*i,W*.025);x.stroke();
-  x.fillStyle='#e9bd5a';
-  for(const[a,b]of[[i*3,i*3],[W-i*3,i*3],[i*3,H-i*3],[W-i*3,H-i*3]]){x.save();x.translate(a,b);x.rotate(Math.PI/4);x.fillRect(-W*.02,-W*.02,W*.04,W*.04);x.restore()}
-  const R=W*.23;x.save();x.translate(W/2,H/2);
-  for(let k=0;k<12;k++){x.rotate(Math.PI/6);x.beginPath();x.ellipse(0,-R*.98,R*.13,R*.28,0,0,Math.PI*2);x.fill()}
-  x.beginPath();x.arc(0,0,R*.82,0,Math.PI*2);x.fillStyle='#560814';x.fill();x.lineWidth=Math.max(1,W*.012);x.strokeStyle='#e9bd5a';x.stroke();
-  x.beginPath();x.arc(0,0,R*.68,0,Math.PI*2);x.lineWidth=Math.max(.5,W*.005);x.stroke();
-  x.fillStyle='#f3cf73';x.font=`700 ${R*.95}px "STKaiti","KaiTi","Kaiti SC","Songti SC",serif`;x.textAlign='center';x.textBaseline='middle';x.fillText('牛',0,R*.04);
+  const f1=i*1.9,f2=i*2.6;
+  x.strokeStyle=G;x.lineWidth=Math.max(1,W*.014);rr(x,f1,f1,W-2*f1,H-2*f1,W*.03);x.stroke();
+  x.lineWidth=Math.max(.5,W*.005);rr(x,f2,f2,W-2*f2,H-2*f2,W*.022);x.stroke();
+  if(W>=56){x.fillStyle=G;const m=(f1+f2)/2,st=W*.06;
+    for(let xx=f2+st;xx<W-f2-st/2;xx+=st)for(const yy of[m,H-m]){x.save();x.translate(xx,yy);x.rotate(Math.PI/4);x.fillRect(-W*.009,-W*.009,W*.018,W*.018);x.restore()}
+    for(let yy=f2+st;yy<H-f2-st/2;yy+=st)for(const xx of[m,W-m]){x.save();x.translate(xx,yy);x.rotate(Math.PI/4);x.fillRect(-W*.009,-W*.009,W*.018,W*.018);x.restore()}}
+  for(const[a,b]of[[f2*1.9,f2*1.9],[W-f2*1.9,f2*1.9],[f2*1.9,H-f2*1.9],[W-f2*1.9,H-f2*1.9]]){
+    x.save();x.translate(a,b);x.fillStyle=G;for(let k=0;k<4;k++){x.rotate(Math.PI/2);x.beginPath();x.ellipse(0,-W*.028,W*.014,W*.028,0,0,Math.PI*2);x.fill()}x.beginPath();x.arc(0,0,W*.012,0,Math.PI*2);x.fillStyle='#7d0f1f';x.fill();x.restore();
+  }
+  const R=W*.3;x.save();x.translate(W/2,H/2);
+  const dia=r=>{x.beginPath();x.moveTo(0,-r*1.25);x.lineTo(r,0);x.lineTo(0,r*1.25);x.lineTo(-r,0);x.closePath()};
+  dia(R);x.fillStyle='#4e0611';x.fill();x.lineWidth=Math.max(1,W*.014);x.strokeStyle=G;x.stroke();
+  dia(R*.86);x.lineWidth=Math.max(.5,W*.005);x.stroke();
   x.restore();
+  bull(x,W/2,H/2+W*.02,W*.36,'#f2c96a','#4e0611');
 }
 let IMG={};
 function img(c,w){
@@ -547,7 +571,7 @@ function render(){
     if(B)P.forEach(p=>{if(p!==B&&p.res&&p.res.lv==B.res.lv){p.tie=true;B.tie=true}});
     else{const c={};P.forEach(p=>{if(p.res)c[p.res.lv]=(c[p.res.lv]||0)+1});P.forEach(p=>{if(p.res&&c[p.res.lv]>1)p.tie=true})}}
   $('#round').textContent=`第 ${Math.max(1,S.round)} 局`;
-  $('#mode').innerHTML=NET.on?`房间<span class="chipcode">${esc(NET.code)}</span>`:(S.mode=='banker'?'南方牛牛 · 有庄':'南方牛牛 · 通比');
+  $('#mode').innerHTML=NET.on?`房间<span class="chipcode">${esc(NET.code)}</span>`:(S.mode=='banker'?'牛牛 · 有庄':'牛牛 · 通比');
   $('#netBtn').textContent=NET.on?'房间':'和朋友联机';
   $('#opps').innerHTML=P.slice(1).map((p,i)=>seat(p,i+1)).join('');
   $('#msg').innerHTML=`<span>${esc(S.msg)}</span>`;
@@ -632,10 +656,11 @@ cv.addEventListener('pointermove',e=>{
   if(L>0){const ext=extent(SQ.A,[v[0]/L,v[1]/L]);if(L/2>ext*1.02){const k=ext*2.04/L;v=[v[0]*k,v[1]*k]}}
   SQ.tv=v;
 });
+const REV=.25;
 function follow(){
   if(!SQ.drag){SQ.loop=0;return}
   const t=SQ.tv||[0,0],v=SQ.v||[0,0];SQ.v=[v[0]+(t[0]-v[0])*.32,v[1]+(t[1]-v[1])*.32];
-  const f=fold();if(f){const over=f.d/extent(SQ.A,f.n)>=.5;if(over&&!SQ.buzz){try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}SQ.buzz=over}
+  const f=fold();if(f){const over=f.d/extent(SQ.A,f.n)>=REV;if(over&&!SQ.buzz){try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}SQ.buzz=over}
   drawSq();SQ.loop=requestAnimationFrame(follow);
 }
 function tween(k,ms,done){const v0=SQ.v.slice(),t0=performance.now();SQ.anim=1;const step=t=>{const p=Math.min(1,(t-t0)/ms),s=1+(k-1)*(1-(1-p)**3);SQ.v=[v0[0]*s,v0[1]*s];drawSq();if(p<1)requestAnimationFrame(step);else{SQ.anim=0;done()}};requestAnimationFrame(step)}
@@ -643,7 +668,7 @@ function release(){
   if(!SQ.drag)return;SQ.drag=null;$('#sqmode').classList.remove('on');
   const f=fold();if(!f){drawSq();return}
   const ext=extent(SQ.A,f.n);
-  if(f.d/ext>=.5)tween(ext*1.06/f.d,220,reveal);else tween(0,280,()=>{SQ.v=null;drawSq()});
+  if(f.d/ext>=REV)tween(ext*1.06/f.d,200,reveal);else tween(0,280,()=>{SQ.v=null;drawSq()});
 }
 cv.addEventListener('pointerup',release);cv.addEventListener('pointercancel',release);
 function reveal(){
@@ -694,7 +719,7 @@ $('#setList').onclick=e=>{
 };
 $('#reset').onclick=()=>{if(NET.on)return;P.forEach(p=>p.score=0);S.round=0;S.banker=-1;S.hist=[];store.set('nyb-hist',[]);save();deal();$('#settings').hidden=true};
 document.addEventListener('click',e=>{
-  const o=e.target.closest('[data-open]');if(o){renderSet();if(o.dataset.open=='net')netPanel();if(o.dataset.open=='hist')openHist();$('#'+o.dataset.open).hidden=false;return}
+  const o=e.target.closest('[data-open]');if(o){renderSet();if(o.dataset.open=='net'){if(!NET.on)NET.page='';netPanel()}if(o.dataset.open=='hist')openHist();$('#'+o.dataset.open).hidden=false;return}
   if(e.target.closest('[data-close]')||e.target.classList.contains('md'))document.querySelectorAll('.md').forEach(m=>m.hidden=true);
 });
 addEventListener('keydown',e=>{if(e.key=='Escape'){const open=[...document.querySelectorAll('.md')].some(m=>!m.hidden);if(open)document.querySelectorAll('.md').forEach(m=>m.hidden=true);else if(!$('#sq').hidden){closeSq();render()}}});
@@ -776,10 +801,20 @@ function netPanel(){
     return;
   }
   const pre=(location.hash.match(/^#r(\d{4})$/)||[])[1]||'';
-  b.innerHTML=`<div class="or"><label for="nick" class="dim" style="font-size:14px">你的昵称</label><input id="nick" maxlength="12" autocomplete="nickname" placeholder="朋友们看到的名字" value="${esc(store.get('nyb-name',''))}" style="letter-spacing:0;font-size:18px"><button class="gold big" id="mk">开个新房间</button><p class="dim" style="text-align:center;margin:4px 0">或者输入朋友给你的房间号</p><input id="code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位数字" value="${pre}" aria-label="房间号"><button class="gold" id="jn">加入房间</button></div><p class="dim" style="margin-top:12px;font-size:13px">发牌和比牌都在服务器上算，谁都看不到别人没亮的牌。积分只记输赢，不涉及真钱。</p>`;
-  $('#mk').onclick=netCreate;
-  $('#jn').onclick=()=>{const c=$('#code').value.trim();if(/^\d{4}$/.test(c))netJoin(c);else netMsg('房间号是 4 位数字')};
-  $('#code').onkeydown=e=>{if(e.key=='Enter')$('#jn').click()};
+  const nick=`<label for="nick" class="dim" style="font-size:14px">你的昵称</label><input id="nick" maxlength="12" autocomplete="nickname" placeholder="朋友们看到的名字" value="${esc(store.get('nyb-name',''))}" style="letter-spacing:0;font-size:18px">`;
+  const back='<button class="ghost" id="back" style="justify-self:start;min-height:38px">← 返回</button>';
+  if(NET.page=='create'){
+    b.innerHTML=`<div class="or">${back}<h3 style="margin:6px 0 0">开个新房间</h3>${nick}<button class="gold big" id="mk">开房</button><p class="dim" style="font-size:13px">开好以后会给你一个 4 位房间号和邀请链接，发给朋友就行。</p></div>`;
+    $('#mk').onclick=netCreate;
+  }else if(NET.page=='join'){
+    b.innerHTML=`<div class="or">${back}<h3 style="margin:6px 0 0">加入房间</h3>${nick}<label for="code" class="dim" style="font-size:14px">房间号</label><input id="code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位数字" value="${pre}"><button class="gold big" id="jn">加入</button></div>`;
+    $('#jn').onclick=()=>{const c=$('#code').value.trim();if(/^\d{4}$/.test(c))netJoin(c);else netMsg('房间号是 4 位数字')};
+    $('#code').onkeydown=e=>{if(e.key=='Enter')$('#jn').click()};
+  }else{
+    b.innerHTML=`<div class="or"><button class="gold big" data-pg="create">开个新房间</button><button class="ghost big" data-pg="join">加入房间</button></div><p class="dim" style="margin-top:12px;font-size:13px">发牌和比牌都在服务器上算，谁都看不到别人没亮的牌。积分只记输赢，不涉及真钱。</p>`;
+    b.querySelectorAll('[data-pg]').forEach(x=>x.onclick=()=>{NET.page=x.dataset.pg;netMsg('');netPanel()});
+  }
+  const bk=$('#back');if(bk)bk.onclick=()=>{NET.page='';netMsg('');netPanel()};
 }
 async function netCreate(){
   const name=myName();if(!name){netMsg('先起个昵称');return}
@@ -879,7 +914,7 @@ function netSync(){
 setInterval(()=>{if(NET.on&&(S.phase=='nrev'||S.phase=='nwait'||S.phase=='show'))render()},5000);
 if(HAS_SERVER&&/^#r\d{4}$/.test(location.hash)){
   const c=location.hash.slice(2),n=store.get('nyb-name','');
-  if(n)netJoin(c,n);else{netPanel();$('#net').hidden=false}
+  if(n)netJoin(c,n);else{NET.page='join';netPanel();$('#net').hidden=false}
 }
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{IMG={};render();if(!$('#sq').hidden){drawSq();sqInfo()}});
 }
